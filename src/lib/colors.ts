@@ -1,10 +1,11 @@
 // Farben aus DESIGN_RUBRIC.md. Die gleichen Werte stehen als Tailwind-Tokens in globals.css.
 
-export const PAPER = "#f4f1ea";
-export const INK = "#1a1a1a";
-export const MUTED = "#5b5a55";
-export const RULE = "#d6d0c4";
-export const BAND = "#e6e0d3";
+// Nachtausgabe: PAPER ist der dunkle Grund, INK die helle Schrift.
+export const PAPER = "#121211";
+export const INK = "#ece8df";
+export const MUTED = "#9b978d";
+export const RULE = "#34332f";
+export const BAND = "#262521";
 export const HIGHLIGHT = "#f3dd6d";
 
 export const TYRES: Record<string, string> = {
@@ -42,13 +43,13 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Dunkelt eine Teamfarbe ab, bis sie auf Papier mindestens 3:1 Kontrast hat (Regel für Linien und Punkte). */
+/** Hellt eine Teamfarbe auf, bis sie auf dem dunklen Grund mindestens 3:1 Kontrast hat (Regel für Linien und Punkte). */
 export function onPaper(hex: string | null | undefined, minimum = 3): string {
   if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return MUTED;
   let rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   let color = hex;
   for (let i = 0; i < 40 && contrast(color, PAPER) < minimum; i++) {
-    rgb = rgb.map((c) => Math.floor(c * 0.92));
+    rgb = rgb.map((c) => Math.ceil(c + (255 - c) * 0.08));
     color = "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("");
   }
   return color;

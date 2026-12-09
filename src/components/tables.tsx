@@ -51,7 +51,7 @@ export function ResultsTable({ results, limit = 10 }: { results: Result[]; limit
 
 export function ZoneDot({ n }: { n: number }) {
   return (
-    <span className="inline-block h-5 min-w-5 rounded-full border-[1.5px] border-ink bg-highlight text-center text-[11px] leading-[17px] font-bold">
+    <span className="inline-block h-5 min-w-5 rounded-full border-[1.5px] border-paper bg-highlight text-center text-paper text-[11px] leading-[17px] font-bold">
       {n}
     </span>
   );

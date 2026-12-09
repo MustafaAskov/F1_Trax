@@ -15,10 +15,10 @@ Jede Regel ist mit Ja oder Nein prüfbar. Eine Variante wird erst gezeigt, wenn 
 
 ## Farbe
 
-- [ ] Hintergrund ist ein heller Papierton, nicht `#ffffff`
+- [ ] Nachtausgabe: Hintergrund ist ein dunkler, leicht warmer Ton (`#121211`), nicht reines `#000000`; Schrift `#ece8df`
 - [ ] Fließtext hat mindestens 7:1 Kontrast, Beschriftungen mindestens 4,5:1
 - [ ] Teamfarben erscheinen nur als Linie, Punkt oder schmale Markierung, nie als Fläche über 8 px Breite
-- [ ] Teamfarben, die auf Papier zu hell sind (z. B. Gelb, Hellblau), bekommen eine dunklere Variante oder Kontur
+- [ ] Teamfarben, die auf dem dunklen Grund zu dunkel sind (z. B. Dunkelblau), bekommen eine hellere Variante (mind. 3:1)
 - [ ] Reifenfarben sind fest: Soft rot, Medium gelb, Hard hellgrau mit dunkler Kontur, Intermediate grün, Wet blau
 - [ ] höchstens eine Akzentfarbe außerhalb von Team- und Reifenfarben
 

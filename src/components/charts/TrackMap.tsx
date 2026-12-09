@@ -116,7 +116,7 @@ export function TrackMap({ track, zones, cursor = null, activeZone = null, onHov
         const active = activeZone === i + 1;
         return (
           <g key={i}>
-            <circle cx={x} cy={y} r={active ? 7 : 4.5} fill={HIGHLIGHT} stroke={INK} strokeWidth={active ? 2.5 : 1.5} />
+            <circle cx={x} cy={y} r={active ? 7 : 4.5} fill={HIGHLIGHT} stroke={PAPER} strokeWidth={active ? 2.5 : 1.5} />
             <text x={labels[i][0]} y={labels[i][1] + 4} textAnchor="middle" className={DIRECT}>{i + 1}</text>
           </g>
         );

@@ -5,7 +5,7 @@
 **Datenjournalismus.** Gemeint sind die Grafik-Ressorts großer Zeitungen und Datengeschichten im Netz: Jede Grafik hat eine Aussage, Beschriftungen sitzen direkt an den Linien, der Text führt durch die Zahlen.
 
 - **Stimmung:** ruhig, genau, gut lesbar. Eher Sonntagszeitung als Boxenfunk.
-- **Fläche:** heller Papierton statt reinem Weiß, fast schwarzer Text.
+- **Fläche:** Nachtausgabe: dunkler, leicht warmer Grund statt reinem Schwarz, helle Schrift. (Ursprünglich heller Papierton, auf Wunsch umgestellt.)
 - **Farbe:** sparsam. Teamfarben markieren Fahrer (Linie, Punkt, Kürzel), füllen aber keine Flächen. Eine Akzentfarbe für Hervorhebungen.
 - **Typografie:** Serifenschrift für Überschriften mit Aussage, serifenlose Schrift für Bedienelemente und Tabellen, gleich breite Ziffern für alle Zahlen.
 - **Erzählweise:** Erst die Aussage („Verstappen bremst in Kurve 5 zwölf Meter später“), dann die Grafik, dann die Details zum Aufklappen oder Erkunden.

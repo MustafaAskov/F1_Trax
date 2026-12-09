@@ -8,6 +8,7 @@ import { TrackMap } from "@/components/charts/TrackMap";
 import { BrakingTable } from "@/components/tables";
 import { H2, LABEL, SOURCE, SUB } from "@/components/typography";
 import { pairZones } from "@/lib/analysis";
+import { INK } from "@/lib/colors";
 import { laptime, NBSP, numberWord, unit } from "@/lib/format";
 import { brakingSummary, telemetryStory } from "@/lib/story";
 import type { SessionData, Telemetry, Track } from "@/lib/types";
@@ -90,7 +91,7 @@ export function TelemetryExplorer({ dataPath, drivers, initial, storyData, track
   const story = useMemo(() => telemetryStory(storyData, fast, slow, pairs), [storyData, fast, slow, pairs]);
 
   const nameOf = (code: string) => byCode.get(code)?.name ?? code;
-  const colorOf = (code: string) => byCode.get(code)?.color ?? "#1a1a1a";
+  const colorOf = (code: string) => byCode.get(code)?.color ?? INK;
   const a = { tel: fast, color: colorOf(fast.driver), name: nameOf(fast.driver) };
   // Teamkollegen haben dieselbe Farbe: der zweite wird gestrichelt, wie im Positionsverlauf
   const b = { tel: slow, color: colorOf(slow.driver), name: nameOf(slow.driver), dashed: colorOf(slow.driver) === a.color };
