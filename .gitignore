@@ -47,3 +47,6 @@ __pycache__/
 
 # Zwischenspeicher der API-Antworten (wird beim Datenexport erzeugt)
 /.cache/
+
+# Generiertes Original mit Markenlogos, nur lokal (siehe design/title/prepare_car.py)
+/design/title/car_original.png

@@ -1,36 +1,43 @@
 import Link from "next/link";
 
 import { Masthead } from "@/components/Masthead";
+import { TitleCar } from "@/components/TitleCar";
 import { getIndex } from "@/lib/data";
-import { sessionName } from "@/lib/format";
 
-const dateFormat = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-export default async function Home() {
+export default async function TitlePage() {
   const index = await getIndex();
-  const sessions = [...index].sort((a, b) => (b.sessionDate ?? "").localeCompare(a.sessionDate ?? ""));
+  const races = index.filter((e) => e.session === "Race");
+  const year = Math.max(...races.map((e) => Number(e.year)));
 
   return (
     <>
-      <Masthead right={`${sessions.length} ${sessions.length === 1 ? "Session" : "Sessions"}`} />
-      <section className="mt-6 max-w-[860px]">
-        <div className="mb-2 border-t-2 border-ink pt-1.5 text-[11px] font-semibold tracking-[0.02em] text-muted uppercase">
-          Alle Analysen
+      <Masthead right={`Saison ${year}`} />
+      <section className="mt-10 grid grid-cols-12 gap-x-8">
+        <div className="col-span-12 lg:col-span-7">
+          <div className="mb-2 border-t-2 border-ink pt-1.5 text-[11px] font-semibold tracking-[0.02em] text-muted uppercase">
+            Saison {year} · {races.length} Rennen
+          </div>
+          <h1 className="font-serif text-[44px] leading-[1.08] font-bold tracking-[-0.015em] text-balance">
+            Rennanalysen aus offenen Telemetriedaten
+          </h1>
+          <p className="mt-3 max-w-[620px] font-serif text-[19px] leading-[1.45] text-ink-soft">
+            Positionsverlauf, Reifenstrategie und Bremsvergleich für jedes Rennen. Klick auf den Wagen, und er fährt dich
+            zum Rennverzeichnis.
+          </p>
         </div>
-        <ul>
-          {sessions.map((s) => (
-            <li key={s.path} className="border-b border-rule">
-              <Link href={`/${s.path}`} className="flex items-baseline gap-6 py-3 hover:bg-band/50">
-                <span className="w-40 shrink-0 text-[13px] text-muted tabular-nums">
-                  {s.sessionDate ? dateFormat.format(new Date(s.sessionDate)) : s.year}
-                </span>
-                <span className="font-serif text-[21px] font-bold">{s.eventName}</span>
-                <span className="text-[13px] text-muted">{sessionName(s.session)} · {s.circuit}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
       </section>
+
+      <section className="-mt-4 border-b border-ink">
+        <div className="ml-auto max-w-[960px]">
+          <TitleCar href="/rennen" src="/title/car.png" width={841} height={204} alt="Formel-1-Wagen in Seitenansicht" />
+        </div>
+      </section>
+      <div className="mt-2 flex justify-between text-[13px] text-muted">
+        <span>Wagen anklicken zum Starten</span>
+        <Link href="/rennen" className="font-semibold hover:text-ink">
+          Direkt zum Rennverzeichnis →
+        </Link>
+      </div>
     </>
   );
 }

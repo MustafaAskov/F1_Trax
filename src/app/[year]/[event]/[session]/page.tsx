@@ -63,7 +63,7 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
       sections={[
         { label: meta.eventName, current: true },
         { label: sessionName(meta.session), current: true },
-        { label: "Alle Rennen", href: "/" },
+        { label: "Alle Rennen", href: "/rennen" },
         ...(prev ? [{ label: `← ${prev.eventName}`, href: `/${prev.path}` }] : []),
         ...(next ? [{ label: `${next.eventName} →`, href: `/${next.path}` }] : []),
       ]}
