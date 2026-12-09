@@ -9,7 +9,7 @@ Eine Webseite zur Analyse von Rennsport-Telemetrie: Rundenzeiten, Fahrervergleic
 | Teil | Technik |
 |---|---|
 | Webseite | Next.js (App Router), TypeScript, Tailwind CSS |
-| Daten | Python mit [FastF1](https://docs.fastf1.dev/) |
+| Daten | Python-Skript, das die [OpenF1-API](https://openf1.org) abfragt |
 
 ## Voraussetzungen
 
@@ -43,7 +43,30 @@ Danach läuft die Seite unter http://localhost:3000.
 
 ## Daten
 
-Die Daten stammen aus öffentlich zugänglichen Quellen, die FastF1 abfragt. FastF1 speichert Downloads im Ordner `.fastf1-cache/`. Der Ordner ist nicht im Repository.
+Die Daten stammen von [OpenF1](https://openf1.org). Historische Daten ab 2023 gibt es dort kostenlos und ohne Anmeldung. Ein Skript lädt eine Session und legt sie als JSON-Dateien unter `public/data/` ab. Die Webseite liest nur diese Dateien, einen eigenen Server braucht sie nicht.
+
+```bash
+# Rennen exportieren (Ort oder Land, dann die Session)
+python scripts/export_session.py 2026 "Abu Dhabi" Race
+python scripts/export_session.py 2026 Monza Qualifying
+```
+
+Pro Session entstehen:
+
+| Datei | Inhalt |
+|---|---|
+| `session.json` | Eckdaten, schnellste Runde |
+| `results.json` | Ergebnis mit Startplatz, Punkten und Status |
+| `laps.json` | jede Runde jedes Fahrers: Zeit, Sektoren, Position, Reifen |
+| `pits.json` | Boxenstopps |
+| `race_control.json` | Flaggen, Strafen, Safety Car |
+| `weather.json` | Wetterverlauf |
+| `track.json` | Streckenverlauf aus der schnellsten Runde |
+| `telemetry/<KÜRZEL>.json` | schnellste Runde pro Fahrer, alle 10 m: Geschwindigkeit, Gas, Bremse, Gang, Drehzahl, DRS, Längsbeschleunigung, Position. Dazu Bremszonen, Lift & Coast und eine Zusammenfassung (Vollgas-Anteil, Höchstwerte). |
+
+Bremspunkte und Beschleunigung sind berechnet, nicht gemessen. OpenF1 misst etwa 3,7-mal pro Sekunde, und die Bremse nur als an/aus. Bremspunkte sind deshalb auf etwa ±5–15 m genau, sehr kurze Bremsmanöver können fehlen.
+
+`public/data/index.json` listet alle exportierten Sessions. API-Antworten werden in `.cache/` zwischengespeichert. Dieser Ordner ist nicht im Repository.
 
 ## Lizenz
 

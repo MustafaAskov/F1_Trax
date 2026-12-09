@@ -45,5 +45,5 @@ next-env.d.ts
 __pycache__/
 *.pyc
 
-# fastf1 cache (wird beim Datenladen erzeugt, kann mehrere GB groß werden)
-/.fastf1-cache/
+# Zwischenspeicher der API-Antworten (wird beim Datenexport erzeugt)
+/.cache/
