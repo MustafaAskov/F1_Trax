@@ -15,6 +15,14 @@ export const TYRES: Record<string, string> = {
   WET: "#2f6db5",
 };
 
+export const TYRE_COLOR_WORDS: Record<string, string> = {
+  SOFT: "rot",
+  MEDIUM: "gelb",
+  HARD: "grau",
+  INTERMEDIATE: "grün",
+  WET: "blau",
+};
+
 export const TYRE_NAMES: Record<string, string> = {
   SOFT: "Soft",
   MEDIUM: "Medium",

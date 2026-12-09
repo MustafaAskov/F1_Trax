@@ -5,6 +5,8 @@ import {
   clearDifferences,
   lapOf,
   leaders,
+  matched,
+  type MatchedPair,
   sectorGains,
   stopsByDriver,
   type ZonePair,
@@ -30,7 +32,8 @@ export function raceStory({ meta, results, laps, pits }: SessionData): Story {
   const winner = results[0];
   const second = results[1];
   const third = results[2];
-  const place = shortEventName(meta.eventName);
+  // Ort statt Rennname: "Italian Grand Prix" ergäbe sonst "gewinnt in Italian"
+  const place = meta.location ?? shortEventName(meta.eventName);
   const total = meta.totalLaps ?? 0;
 
   const lead = leaders(laps);
@@ -49,18 +52,21 @@ export function raceStory({ meta, results, laps, pits }: SessionData): Story {
     headline = `${name(winner)} gewinnt in ${place}`;
   }
 
-  const start = winner.grid === 1 ? "Von der Pole Position" : `Vom ${winner.grid}.${NBSP}Startplatz`;
   const gap = typeof second?.gapToLeader === "number" ? seconds(second.gapToLeader) : null;
-  const dek =
-    `${start} zum Sieg` +
-    (gap ? `, am Ende mit ${gap} Vorsprung auf ${name(second)}.` : ".") +
-    (third ? ` Platz drei geht an ${name(third)}.` : "");
+  let dek: string;
+  if (winner.grid) {
+    const start = winner.grid === 1 ? "Von der Pole Position" : `Vom ${winner.grid}.${NBSP}Startplatz`;
+    dek = `${start} zum Sieg` + (gap ? `, am Ende mit ${gap} Vorsprung auf ${name(second)}.` : ".");
+  } else {
+    dek = second ? `Platz zwei geht an ${name(second)}${gap ? ` mit ${gap} Rückstand` : ""}.` : "";
+  }
+  if (third?.position === 3) dek += ` Platz drei geht an ${name(third)}.`;
 
   // Positionsverlauf
-  const lapChartTitle =
-    changes === 0
-      ? `${name(byCode.get(lead[0]?.driver))} führt das ganze Rennen an`
-      : `${numberWord(changes, true)} Führungswechsel, der letzte in Runde ${last!.lap} von ${total}`;
+  let lapChartTitle: string;
+  if (lead.length === 0) lapChartTitle = "Positionsverlauf der ersten fünf";
+  else if (changes === 0) lapChartTitle = `${name(byCode.get(lead[0].driver))} führt das ganze Rennen an`;
+  else lapChartTitle = `${numberWord(changes, true)} Führungswechsel, der letzte in Runde ${last!.lap} von ${total}`;
 
   // Fließtext
   const paragraphs: string[] = [];
@@ -106,7 +112,7 @@ export function raceStory({ meta, results, laps, pits }: SessionData): Story {
 
 export type TelemetryStory = {
   title: string;
-  annotation: ZonePair | null;
+  annotation: MatchedPair | null;
   sectorNote: string | null;
 };
 
@@ -144,7 +150,9 @@ export function telemetryStory(
 
 export function strategyTitle(results: Result[], stopCount: Map<string, number>): string {
   const top = results.slice(0, 10).filter((r) => r.position != null);
+  if (top.length === 0) return "Reifenstrategie";
   const counts = top.map((r) => stopCount.get(r.code) ?? 0);
+  if (counts.every((c) => c === 0)) return "Keine Boxenstopps in den Daten";
   const ones = counts.filter((c) => c === 1).length;
   const allSame = counts.every((c) => c === counts[0]);
   const n = numberWord(top.length);
@@ -154,9 +162,14 @@ export function strategyTitle(results: Result[], stopCount: Map<string, number>)
 }
 
 export function brakingSummary(pairs: ZonePair[], nameA: string, nameB: string): string {
-  const later = pairs.filter((p) => p.laterM > 0).length;
+  const both = matched(pairs);
+  const later = both.filter((p) => p.laterM > 0).length;
   const clear = clearDifferences(pairs);
-  let s = `${nameB} bremst in ${numberWord(later)} von ${numberWord(pairs.length)} Zonen später als ${nameA}.`;
+  let s = `${nameB} bremst in ${numberWord(later)} von ${numberWord(both.length)} vergleichbaren Zonen später als ${nameA}.`;
+  const missing = pairs.length - both.length;
+  if (missing > 0) {
+    s += ` In ${numberWord(missing)} ${missing === 1 ? "Zone" : "Zonen"} wurde bei ${nameB} keine Bremsung erkannt.`;
+  }
   if (clear.length === 0) s += " Alle Unterschiede liegen innerhalb der Messgenauigkeit.";
   else if (clear.length === 1) s += ` Deutlich über der Messgenauigkeit liegt nur Zone ${clear[0].index} mit ${unit(Math.abs(clear[0].laterM), "m")}.`;
   else s += ` Deutlich über der Messgenauigkeit liegen die Zonen ${listing(clear.map((p) => String(p.index)))}.`;

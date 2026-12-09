@@ -1,4 +1,4 @@
-import type { ZonePair } from "@/lib/analysis";
+import type { MatchedPair } from "@/lib/analysis";
 import { BAND, INK, RULE } from "@/lib/colors";
 import { de, unit } from "@/lib/format";
 import type { Telemetry } from "@/lib/types";
@@ -10,7 +10,7 @@ type Driver = { tel: Telemetry; color: string; name: string };
 type Props = {
   a: Driver;
   b: Driver;
-  annotation: ZonePair | null;
+  annotation: MatchedPair | null;
   width?: number;
   height?: number;
 };

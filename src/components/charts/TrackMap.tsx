@@ -38,7 +38,9 @@ export function TrackMap({ track, zones, width = 520, height = 230 }: Props) {
   };
 
   const pts = track.x.map((x, i) => P(x, track.y[i]));
-  const zonePts = zones.map((z) => P(z.x, z.y));
+  const zonePts = zones
+    .filter((z): z is BrakingZone & { x: number; y: number } => z.x != null && z.y != null)
+    .map((z) => P(z.x, z.y));
 
   // Nummern dort hinsetzen, wo sie am weitesten von Strecke und anderen Punkten entfernt sind
   const placed: [number, number][] = [];

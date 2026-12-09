@@ -5,8 +5,10 @@ ohne Anmeldung bereit. Erlaubt sind höchstens 3 Anfragen pro Sekunde, das
 Skript hält sich daran. Alle Antworten werden in .cache/openf1/ gespeichert,
 ein zweiter Lauf für dieselbe Session lädt also nichts neu.
 
-Beispiel:
+Beispiele:
     python scripts/export_session.py 2026 "Abu Dhabi" Race
+    python scripts/export_session.py 2026 --season            # alle Rennen der Saison
+    python scripts/export_session.py 2026 Sprint --season     # alle Sprints der Saison
 
 Ergebnis (unter public/data/<jahr>/<strecke>/<session>/):
     session.json              Eckdaten zur Session
@@ -42,7 +44,7 @@ DATA_DIR = ROOT / "public" / "data"
 CACHE_DIR = ROOT / ".cache" / "openf1"
 
 API = "https://api.openf1.org/v1/"
-MIN_INTERVAL_S = 0.4          # höchstens 3 Anfragen pro Sekunde
+MIN_INTERVAL_S = 0.5          # unter der Grenze von 3 Anfragen pro Sekunde bleiben
 TELEMETRY_STEP_M = 10.0       # Abstand der Messpunkte in der exportierten Telemetrie
 
 SESSION_SLUGS = {
@@ -77,12 +79,14 @@ def api(endpoint: str, **params) -> list[dict]:
     if cache_file.exists():
         return json.loads(cache_file.read_text(encoding="utf-8"))
 
-    for attempt in range(6):
+    attempts = 8
+    for attempt in range(attempts):
         wait = MIN_INTERVAL_S - (time.monotonic() - _last_request)
         if wait > 0:
             time.sleep(wait)
         _last_request = time.monotonic()
         req = urllib.request.Request(url, headers={"User-Agent": "f1-trax-export"})
+        backoff = min(60, 2 ** (attempt + 1))
         try:
             with urllib.request.urlopen(req, timeout=120) as resp:
                 data = json.loads(resp.read())
@@ -91,10 +95,20 @@ def api(endpoint: str, **params) -> list[dict]:
             if exc.code == 404:      # OpenF1 meldet "keine Treffer" als 404
                 data = []
                 break
-            if exc.code in (429, 500, 502, 503, 504) and attempt < 5:
-                time.sleep(2 ** attempt)
+            if exc.code in (429, 500, 502, 503, 504) and attempt < attempts - 1:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                pause = int(retry_after) if retry_after and retry_after.isdigit() else backoff
+                print(f"    OpenF1 {endpoint}: HTTP {exc.code}, neuer Versuch in {pause} s")
+                time.sleep(pause)
                 continue
             raise RuntimeError(f"OpenF1 {endpoint}: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            # Netzwerk weg oder Name nicht auflösbar: warten und erneut versuchen
+            if attempt < attempts - 1:
+                print(f"    OpenF1 {endpoint}: Netzwerkfehler ({exc}), neuer Versuch in {backoff} s")
+                time.sleep(backoff)
+                continue
+            raise RuntimeError(f"OpenF1 {endpoint}: Netzwerkfehler ({exc})") from exc
 
     if isinstance(data, dict):      # Fehlermeldung statt Liste
         raise RuntimeError(f"OpenF1 {endpoint}: {data}")
@@ -106,7 +120,10 @@ def api(endpoint: str, **params) -> list[dict]:
 # ---------------------------------------------------------------- Hilfen
 
 def slugify(text: str) -> str:
+    """"São Paulo" -> "sao-paulo", "Montréal" -> "montreal"."""
+    import unicodedata
     text = re.sub(r"grand prix", "", text, flags=re.IGNORECASE)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
@@ -306,6 +323,8 @@ def driving_analysis(t, dist, speed_kmh, throttle, brake_on, x, y) -> dict:
     accel_g = smooth(np.gradient(v, t), 3) / 9.81
 
     def at(i: int) -> dict:
+        if x is None or y is None:      # keine Positionsdaten: wird später über die Distanz ergänzt
+            return {"x": None, "y": None}
         return {"x": round(float(x[i]), 1), "y": round(float(y[i]), 1)}
 
     zones = []
@@ -349,6 +368,23 @@ def driving_analysis(t, dist, speed_kmh, throttle, brake_on, x, y) -> dict:
     }
 
 
+def valid_locations(loc: list[dict]) -> list[dict]:
+    """Entfernt Platzhalter-Punkte bei (0, 0), die OpenF1 manchmal am Rundenanfang liefert."""
+    return [c for c in loc if c.get("x") is not None and c.get("y") is not None
+            and not (c["x"] == 0 and c["y"] == 0)]
+
+
+def longest_continuous(x: np.ndarray, y: np.ndarray, factor: float = 10) -> tuple[np.ndarray, np.ndarray]:
+    """Trennt den Verlauf an unplausiblen Sprüngen und behält das längste zusammenhängende Stück."""
+    step = np.hypot(np.diff(x), np.diff(y))
+    if len(step) == 0:
+        return x, y
+    breaks = np.flatnonzero(step > factor * max(float(np.median(step)), 1.0)) + 1
+    pieces = np.split(np.arange(len(x)), breaks)
+    best = max(pieces, key=len)
+    return x[best], y[best]
+
+
 def lap_telemetry(session_key: int, driver_number: int, lap: dict) -> dict | None:
     """Telemetrie einer Runde, auf ein festes Raster von TELEMETRY_STEP_M Metern gebracht.
 
@@ -362,9 +398,10 @@ def lap_telemetry(session_key: int, driver_number: int, lap: dict) -> dict | Non
     window = {"date>": start.isoformat(), "date<": end.isoformat()}
 
     car = api("car_data", session_key=session_key, driver_number=driver_number, **window)
-    loc = api("location", session_key=session_key, driver_number=driver_number, **window)
-    if len(car) < 20 or len(loc) < 20:
+    loc = valid_locations(api("location", session_key=session_key, driver_number=driver_number, **window))
+    if len(car) < 20:
         return None
+    has_loc = len(loc) >= 20          # OpenF1 hat nicht für jede Runde Positionsdaten (z. B. Monaco 2026)
 
     car.sort(key=lambda c: c["date"])
     loc.sort(key=lambda c: c["date"])
@@ -377,9 +414,11 @@ def lap_telemetry(session_key: int, driver_number: int, lap: dict) -> dict | Non
     v = speed / 3.6
     dist = np.concatenate([[0.0], np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(t))])
 
-    lt = np.array([(parse_date(c["date"]) - start).total_seconds() for c in loc])
-    x_at_car = np.interp(t, lt, np.array([c["x"] for c in loc], dtype=float))
-    y_at_car = np.interp(t, lt, np.array([c["y"] for c in loc], dtype=float))
+    x_at_car = y_at_car = None
+    if has_loc:
+        lt = np.array([(parse_date(c["date"]) - start).total_seconds() for c in loc])
+        x_at_car = np.interp(t, lt, np.array([c["x"] for c in loc], dtype=float))
+        y_at_car = np.interp(t, lt, np.array([c["y"] for c in loc], dtype=float))
 
     analysis = driving_analysis(
         t, dist, speed,
@@ -408,8 +447,8 @@ def lap_telemetry(session_key: int, driver_number: int, lap: dict) -> dict | Non
         "brake": [1 if b >= 50 else 0 for b in nearest("brake")],
         "drs": nearest("drs"),
         "accelG": interp(analysis["accel_g"], 2),
-        "x": interp(x_at_car, 1),
-        "y": interp(y_at_car, 1),
+        "x": interp(x_at_car, 1) if has_loc else [],
+        "y": interp(y_at_car, 1) if has_loc else [],
         "summary": analysis["summary"],
         "brakingZones": analysis["brakingZones"],
         "liftCoast": analysis["liftCoast"],
@@ -438,24 +477,130 @@ def update_index(entry: dict) -> None:
     write_json(index_path, index)
 
 
+def build_track(session_key: int, payloads: list[dict], raw_laps: list[dict],
+                drivers: dict[int, dict], overall: dict | None) -> dict | None:
+    """Streckenverlauf für die Karte.
+
+    Bevorzugt die schnellste Runde mit Positionsdaten. Fehlen sie überall
+    (Monaco 2026: nur Runde 1), wird eine frühe Runde des schnellsten Fahrers
+    genommen. Die Form der Strecke ist dieselbe, die Länge kommt aus der
+    Telemetrie der schnellsten Runde.
+    """
+    length = None
+    if payloads:
+        length = round(payloads[0]["distance"][-1] + TELEMETRY_STEP_M)
+    for p in payloads:                                # nach Rundenzeit sortiert
+        if p["x"]:
+            x, y = longest_continuous(np.array(p["x"]), np.array(p["y"]))
+            if len(x) < 0.9 * len(p["x"]):             # Runde mit Lücken: nächste versuchen
+                continue
+            return {"driver": p["driver"], "lap": p["lap"], "x": [float(v) for v in x],
+                    "y": [float(v) for v in y],
+                    "lengthM": length or round(p["distance"][-1] + TELEMETRY_STEP_M)}
+    if overall is None:
+        return None
+    num = overall["driver_number"]
+    for lap in sorted((l for l in raw_laps if l["driver_number"] == num
+                       and l.get("date_start") and l.get("lap_duration")),
+                      key=lambda l: l["lap_number"])[:5]:
+        start = parse_date(lap["date_start"])
+        end = start + timedelta(seconds=lap["lap_duration"])
+        loc = valid_locations(api("location", session_key=session_key, driver_number=num,
+                                  **{"date>": start.isoformat(), "date<": end.isoformat()}))
+        if len(loc) >= 50:
+            loc.sort(key=lambda c: c["date"])
+            x, y = longest_continuous(np.array([c["x"] for c in loc], dtype=float),
+                                      np.array([c["y"] for c in loc], dtype=float))
+            if len(x) < 50:
+                continue
+            print(f"  Streckenkarte aus Runde {lap['lap_number']} (andere Runden ohne Positionsdaten)")
+            return {"driver": drivers.get(num, {}).get("code") or str(num), "lap": lap["lap_number"],
+                    "x": [float(v) for v in x], "y": [float(v) for v in y],
+                    "lengthM": length}
+    return None
+
+
+def place_zones_on_track(zones: list[dict], track: dict) -> None:
+    """Bremszonen ohne Koordinaten über ihren Anteil an der Rundenlänge auf die Strecke legen."""
+    if not zones or all(z["x"] is not None for z in zones) or not track.get("lengthM"):
+        return
+    x, y = np.array(track["x"], dtype=float), np.array(track["y"], dtype=float)
+    along = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    for z in zones:
+        if z["x"] is None:
+            pos = min(z["startM"] / track["lengthM"], 1.0) * along[-1]
+            z["x"] = round(float(np.interp(pos, along, x)), 1)
+            z["y"] = round(float(np.interp(pos, along, y)), 1)
+            z["placedByDistance"] = True
+
+
+def session_path(year: int, session: dict) -> str:
+    """Ordner der Session, benannt nach dem Austragungsort (z. B. 2026/sao-paulo/race).
+    Gibt es den Ort im Jahr schon für ein anderes Rennen, kommt das Datum dazu."""
+    session_slug = SESSION_SLUGS.get(session["session_name"], slugify(session["session_name"]))
+    rel_path = f"{year}/{slugify(session['location'])}/{session_slug}"
+    index_path = DATA_DIR / "index.json"
+    if index_path.exists():
+        for e in json.loads(index_path.read_text(encoding="utf-8")):
+            if e["path"] == rel_path and e.get("sessionKey") not in (None, session["session_key"]):
+                return f"{year}/{slugify(session['location'])}-{session['date_start'][5:10]}/{session_slug}"
+    return rel_path
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("year", type=int, help="Saison, z. B. 2026 (ab 2023 verfügbar)")
-    parser.add_argument("gp", help='Ort oder Land, z. B. "Abu Dhabi", "Monza", "Japan"')
+    parser.add_argument("gp", nargs="?", help='Ort oder Land, z. B. "Abu Dhabi", "Monza", "Japan"')
     parser.add_argument("session", nargs="?", default="Race",
                         help='Race, Qualifying, Sprint, "Sprint Qualifying", '
                              '"Practice 1" ... (Standard: Race)')
+    parser.add_argument("--season", action="store_true",
+                        help="alle stattgefundenen Sessions dieses Typs der Saison exportieren")
     args = parser.parse_args()
 
-    session = find_session(args.year, args.gp, args.session)
+    if args.season:
+        return export_season(args.year, args.session)
+    if not args.gp:
+        parser.error("Ort angeben oder --season verwenden")
+    export_session(args.year, find_session(args.year, args.gp, args.session))
+    return 0
+
+
+def export_season(year: int, session_name: str) -> int:
+    from datetime import timezone
+    now = datetime.now(timezone.utc)
+    sessions = sorted(api("sessions", year=year, session_name=session_name),
+                      key=lambda s: s["date_start"])
+    done, skipped, failed = [], [], []
+    for s in sessions:
+        label = f"{s['location']} ({s['date_start'][:10]})"
+        if s.get("is_cancelled"):
+            skipped.append(f"{label}: abgesagt")
+            continue
+        if parse_date(s["date_end"]) > now:
+            skipped.append(f"{label}: noch nicht gefahren")
+            continue
+        print(f"\n===== {label}")
+        try:
+            export_session(year, s)
+            done.append(label)
+        except Exception as exc:          # ein kaputtes Rennen soll die Saison nicht stoppen
+            failed.append(f"{label}: {exc}")
+            print(f"FEHLER: {exc}")
+    print(f"\n===== Saison {year}: {len(done)} exportiert, {len(skipped)} übersprungen, {len(failed)} fehlgeschlagen")
+    for line in skipped + failed:
+        print("  " + line)
+    return 1 if failed else 0
+
+
+def export_session(year: int, session: dict) -> None:
     key = session["session_key"]
     meeting = next(iter(api("meetings", meeting_key=session["meeting_key"])), {})
     event_name = meeting.get("meeting_name") or session["location"]
-    print(f"{event_name} {args.year} - {session['session_name']} (session_key {key})")
+    print(f"{event_name} {year} - {session['session_name']} (session_key {key})")
 
-    rel_path = (f"{args.year}/{slugify(event_name)}/"
-                f"{SESSION_SLUGS.get(session['session_name'], slugify(session['session_name']))}")
+    rel_path = session_path(year, session)
     out_dir = DATA_DIR / rel_path
     print(f"Schreibe nach public/data/{rel_path}/\n")
 
@@ -476,8 +621,8 @@ def main() -> int:
 
     # Telemetrie: schnellste Runde pro Fahrer
     best = fastest_laps(raw_laps)
-    overview, tel_bytes, track = {}, 0, None
     overall = min(best.values(), key=lambda l: l["lap_duration"]) if best else None
+    payloads = []
     for i, (num, lap) in enumerate(sorted(best.items(), key=lambda kv: kv[1]["lap_duration"]), 1):
         code = drivers.get(num, {}).get("code") or str(num)
         print(f"  Telemetrie {i:>2}/{len(best)}: {code} Runde {lap['lap_number']}")
@@ -485,21 +630,27 @@ def main() -> int:
         if data is None:
             print(f"    {code}: zu wenige Messpunkte, übersprungen")
             continue
-        payload = {"driver": code, "lap": lap["lap_number"],
-                   "lapTimeMs": sec_to_ms(lap["lap_duration"]),
-                   "stepM": TELEMETRY_STEP_M, **data}
-        tel_bytes += write_json(out_dir / "telemetry" / f"{code}.json", payload)
-        overview[code] = {"lap": payload["lap"], "lapTimeMs": payload["lapTimeMs"],
-                          "points": len(data["distance"]), **data["summary"]}
-        if lap is overall:
-            track = {"driver": code, "x": data["x"], "y": data["y"],
-                     "lengthM": round(data["distance"][-1] + TELEMETRY_STEP_M)}
-    sizes["telemetry/*.json"] = tel_bytes
+        if not data["x"]:
+            print(f"    {code}: keine Positionsdaten für diese Runde")
+        payloads.append({"driver": code, "lap": lap["lap_number"],
+                         "lapTimeMs": sec_to_ms(lap["lap_duration"]),
+                         "stepM": TELEMETRY_STEP_M, **data})
+
+    track = build_track(key, payloads, raw_laps, drivers, overall)
     if track:
         sizes["track.json"] = write_json(out_dir / "track.json", track)
+        for p in payloads:
+            place_zones_on_track(p["brakingZones"], track)
+
+    overview, tel_bytes = {}, 0
+    for p in payloads:
+        tel_bytes += write_json(out_dir / "telemetry" / f"{p['driver']}.json", p)
+        overview[p["driver"]] = {"lap": p["lap"], "lapTimeMs": p["lapTimeMs"],
+                                 "points": len(p["distance"]), **p["summary"]}
+    sizes["telemetry/*.json"] = tel_bytes
 
     meta = {
-        "year": args.year,
+        "year": year,
         "eventName": event_name,
         "officialName": meeting.get("meeting_official_name"),
         "country": session.get("country_name"),
@@ -518,16 +669,11 @@ def main() -> int:
     }
     sizes["session.json"] = write_json(out_dir / "session.json", meta)
 
-    update_index({k: meta[k] for k in ("year", "eventName", "country", "location",
-                                       "circuit", "session", "sessionDate")} | {"path": rel_path})
+    update_index({k: meta[k] for k in ("year", "eventName", "country", "location", "circuit",
+                                       "session", "sessionDate", "sessionKey")} | {"path": rel_path})
 
-    print("\nFertig:")
-    print(f"  Fahrer: {len(results)} | Runden: {len(laps)} | "
-          f"Telemetrie: {len(overview)} Fahrer")
-    for name, size in sizes.items():
-        print(f"  {name:<20} {size / 1024:8.1f} KB")
-    print(f"  {'gesamt':<20} {sum(sizes.values()) / 1024:8.1f} KB")
-    return 0
+    print(f"Fertig: {len(results)} Fahrer | {len(laps)} Runden | Telemetrie {len(overview)} Fahrer | "
+          f"{sum(sizes.values()) / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

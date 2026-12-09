@@ -71,14 +71,16 @@ export function BrakingTable({ pairs, codeA, codeB }: { pairs: ZonePair[]; codeA
       </thead>
       <tbody>
         {pairs.map((p) => {
-          const clear = Math.abs(p.laterM) > p.uncertaintyM;
+          const clear = p.laterM != null && Math.abs(p.laterM) > p.uncertaintyM;
           return (
             <tr key={p.index}>
               <td className={`${TD} pr-2`}><ZoneDot n={p.index} /></td>
               <td className={`${TD} px-2 text-right`}>{unit(p.a.startM, "m")}</td>
               <td className={`${TD} px-2 text-right`}>{p.a.entryKmh} → {p.a.minKmh}</td>
-              <td className={`${TD} px-2 text-right ${clear ? "font-semibold" : ""}`}>{signed(p.laterM, "m")}</td>
-              <td className={`${TD} pl-2 text-right text-muted`}>±{unit(p.uncertaintyM, "m")}</td>
+              <td className={`${TD} px-2 text-right ${clear ? "font-semibold" : ""}`}>
+                {p.laterM == null ? <span className="text-muted" title={`Bei ${codeB} keine Bremsung erkannt`}>nicht erkannt</span> : signed(p.laterM, "m")}
+              </td>
+              <td className={`${TD} pl-2 text-right text-muted`}>{p.laterM == null ? "–" : `±${unit(p.uncertaintyM, "m")}`}</td>
             </tr>
           );
         })}

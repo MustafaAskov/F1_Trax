@@ -77,8 +77,11 @@ export type BrakingZone = {
   minKmh: number;
   minAtM: number;
   maxDecelG: number;
-  x: number;
-  y: number;
+  /** null, wenn weder Positionsdaten noch Streckenkarte vorliegen */
+  x: number | null;
+  y: number | null;
+  /** true: Position über die Distanz auf die Strecke gelegt, nicht gemessen */
+  placedByDistance?: boolean;
 };
 
 export type TelemetrySummary = {
@@ -114,6 +117,7 @@ export type Telemetry = {
 
 export type Track = {
   driver: string;
+  lap?: number;
   x: number[];
   y: number[];
   lengthM: number;

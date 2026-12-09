@@ -9,7 +9,7 @@ import { TyreStrip } from "@/components/charts/TyreStrip";
 import { Masthead } from "@/components/Masthead";
 import { BrakingTable, Fact, ResultsTable } from "@/components/tables";
 import { comparisonPair, pairZones, stopsByDriver } from "@/lib/analysis";
-import { onPaper } from "@/lib/colors";
+import { onPaper, TYRE_COLOR_WORDS, TYRE_NAMES } from "@/lib/colors";
 import { getIndex, getSessionData, getTelemetry } from "@/lib/data";
 import { laptime, numberWord, sessionName, unit } from "@/lib/format";
 import { brakingSummary, raceStory, strategyTitle, telemetryStory } from "@/lib/story";
@@ -49,8 +49,16 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
   const byCode = new Map(results.map((r) => [r.code, r]));
   const nameOf = (code: string) => byCode.get(code)?.lastName ?? code;
   const colorOf = (code: string) => onPaper(byCode.get(code)?.teamColor);
-  const total = meta.totalLaps ?? Math.max(...laps.map((l) => l.lap));
+  const total = meta.totalLaps ?? Math.max(1, ...laps.map((l) => l.lap));
   const source = `Quelle: OpenF1 · ${meta.eventName} ${meta.year}, ${sessionName(meta.session)}`;
+
+  // Vorheriges und nächstes Rennen derselben Art, nach Datum
+  const index = (await getIndex())
+    .filter((e) => e.session === meta.session)
+    .sort((x, y) => (x.sessionDate ?? "").localeCompare(y.sessionDate ?? ""));
+  const pos = index.findIndex((e) => e.path === `${year}/${event}/${session}`);
+  const prev = pos > 0 ? index[pos - 1] : null;
+  const next = pos >= 0 && pos < index.length - 1 ? index[pos + 1] : null;
 
   const masthead = (
     <Masthead
@@ -59,21 +67,32 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
         { label: meta.eventName, current: true },
         { label: sessionName(meta.session), current: true },
         { label: "Alle Rennen", href: "/" },
+        ...(prev ? [{ label: `← ${prev.eventName}`, href: `/${prev.path}` }] : []),
+        ...(next ? [{ label: `${next.eventName} →`, href: `/${next.path}` }] : []),
       ]}
     />
   );
 
-  if (meta.session !== "Race") {
+  if (meta.session !== "Race" || results.length === 0 || results[0].position == null) {
     return (
       <>
         {masthead}
         <p className="mt-6 max-w-[680px] font-serif text-[19px]">
-          Für {sessionName(meta.session)} gibt es noch keine Analyse. Hier ist das Ergebnis.
+          Für diese Session gibt es noch keine Analyse.
+          {results.length > 0 ? " Hier ist das Ergebnis." : " Es liegen keine Ergebnisse vor."}
         </p>
-        <div className="mt-6 max-w-[480px]"><ResultsTable results={results} limit={results.length} /></div>
+        {results.length > 0 && (
+          <div className="mt-6 max-w-[480px]"><ResultsTable results={results} limit={results.length} /></div>
+        )}
       </>
     );
   }
+
+  const compounds = [...new Set(laps.map((l) => l.compound).filter((c): c is string => !!c && c in TYRE_NAMES))];
+  const tyreLegend = ["SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"]
+    .filter((c) => compounds.includes(c))
+    .map((c) => `${TYRE_COLOR_WORDS[c]} ${TYRE_NAMES[c]}`)
+    .join(", ");
 
   const story = raceStory(data);
   const stops = stopsByDriver(pits);
@@ -173,12 +192,28 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
 
           <div className="col-span-12 mt-8 lg:col-span-5 lg:mt-0">
             <div className={LABEL}>Strecke</div>
-            <h2 className={H2}>
-              {numberWord(compare.pairs.length, true)} Bremszonen auf {unit((track?.lengthM ?? compare.a.distance.at(-1)!) / 1000, "km", 1)}
-            </h2>
-            <div className={SUB}>{brakingSummary(compare.pairs, nameOf(compare.a.driver), nameOf(compare.b.driver))}</div>
+            {compare.pairs.length > 0 ? (
+              <>
+                <h2 className={H2}>
+                  {numberWord(compare.pairs.length, true)} Bremszonen auf{" "}
+                  {unit((track?.lengthM ?? compare.a.distance.at(-1)!) / 1000, "km", 1)}
+                </h2>
+                <div className={SUB}>
+                  {brakingSummary(compare.pairs, nameOf(compare.a.driver), nameOf(compare.b.driver))}
+                  {compare.a.brakingZones.some((z) => z.placedByDistance) &&
+                    " Für diese Runde fehlen Positionsdaten. Die Punkte auf der Karte sind über die Distanz geschätzt."}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className={H2}>{meta.circuit ?? "Streckenverlauf"}</h2>
+                <div className={SUB}>Für diese Runden liegen keine auswertbaren Bremsdaten vor.</div>
+              </>
+            )}
             {track && <TrackMap track={track} zones={compare.a.brakingZones} />}
-            <BrakingTable pairs={compare.pairs} codeA={compare.a.driver} codeB={compare.b.driver} />
+            {compare.pairs.length > 0 && (
+              <BrakingTable pairs={compare.pairs} codeA={compare.a.driver} codeB={compare.b.driver} />
+            )}
           </div>
         </section>
       )}
@@ -187,7 +222,7 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
         <div className="col-span-12 lg:col-span-7">
           <div className={LABEL}>Strategie</div>
           <h2 className={H2}>{strategyTitle(results, stopCount)}</h2>
-          <div className={SUB}>Reifen der ersten zehn · rot Soft, gelb Medium, grau Hard</div>
+          <div className={SUB}>Reifen der ersten zehn{tyreLegend ? ` · ${tyreLegend}` : ""}</div>
           <TyreStrip laps={laps} drivers={results.slice(0, 10).map((r) => r.code)} totalLaps={total} />
         </div>
         <div className="col-span-12 mt-8 lg:col-span-5 lg:mt-0">

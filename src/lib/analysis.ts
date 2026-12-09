@@ -45,27 +45,49 @@ export function sectorGains(a: Lap | undefined, b: Lap | undefined): (number | n
   return keys.map((k) => (a?.[k] != null && b?.[k] != null ? (b[k] as number) - (a[k] as number) : null));
 }
 
-export type ZonePair = { index: number; a: BrakingZone; b: BrakingZone; laterM: number; uncertaintyM: number };
+/** Höchster Abstand, bei dem zwei Bremszonen noch als dieselbe Kurve gelten. */
+export const MAX_PAIR_DISTANCE_M = 80;
 
-/** Ordnet jeder Bremszone von A die nächstgelegene von B zu. laterM > 0: B bremst später. */
+export type ZonePair = {
+  index: number;
+  a: BrakingZone;
+  /** null: B hat an dieser Stelle keine erkannte Bremszone */
+  b: BrakingZone | null;
+  laterM: number | null;
+  uncertaintyM: number;
+};
+
+export type MatchedPair = ZonePair & { b: BrakingZone; laterM: number };
+
+/**
+ * Ordnet jeder Bremszone von A die nächstgelegene von B zu, aber nur innerhalb
+ * von MAX_PAIR_DISTANCE_M. Sonst würde eine fehlende Zone bei B (kurzes Antippen
+ * zwischen zwei Messpunkten) mit der nächsten Kurve verglichen. laterM > 0: B bremst später.
+ */
 export function pairZones(a: Telemetry, b: Telemetry): ZonePair[] {
   return a.brakingZones.map((za, i) => {
-    const zb = b.brakingZones.reduce((best, z) =>
-      Math.abs(z.startM - za.startM) < Math.abs(best.startM - za.startM) ? z : best,
+    const zb = b.brakingZones.reduce<BrakingZone | null>(
+      (best, z) => (best == null || Math.abs(z.startM - za.startM) < Math.abs(best.startM - za.startM) ? z : best),
+      null,
     );
+    const matched = zb != null && Math.abs(zb.startM - za.startM) <= MAX_PAIR_DISTANCE_M ? zb : null;
     return {
       index: i + 1,
       a: za,
-      b: zb,
-      laterM: zb.startM - za.startM,
-      uncertaintyM: Math.max(za.uncertaintyM, zb.uncertaintyM),
+      b: matched,
+      laterM: matched ? matched.startM - za.startM : null,
+      uncertaintyM: Math.max(za.uncertaintyM, matched?.uncertaintyM ?? 0),
     };
   });
 }
 
+export function matched(pairs: ZonePair[]): MatchedPair[] {
+  return pairs.filter((p): p is MatchedPair => p.b != null && p.laterM != null);
+}
+
 /** Paare, bei denen der Unterschied größer ist als die Messgenauigkeit. */
-export function clearDifferences(pairs: ZonePair[]): ZonePair[] {
-  return pairs.filter((p) => Math.abs(p.laterM) > p.uncertaintyM);
+export function clearDifferences(pairs: ZonePair[]): MatchedPair[] {
+  return matched(pairs).filter((p) => Math.abs(p.laterM) > p.uncertaintyM);
 }
 
 /**
