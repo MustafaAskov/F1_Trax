@@ -1,0 +1,76 @@
+import { HIGHLIGHT, INK } from "@/lib/colors";
+import type { BrakingZone, Track } from "@/lib/types";
+
+import { DIRECT, points } from "./util";
+
+type Props = { track: Track; zones: BrakingZone[]; width?: number; height?: number };
+
+/**
+ * Streckenkarte. OpenF1 liefert keine Ausrichtung der Karte; wir drehen die
+ * Strecke so, dass ihre längste Ausdehnung waagerecht liegt (Hauptachse).
+ */
+export function TrackMap({ track, zones, width = 520, height = 230 }: Props) {
+  const n = track.x.length;
+  const cx = track.x.reduce((s, v) => s + v, 0) / n;
+  const cy = track.y.reduce((s, v) => s + v, 0) / n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = track.x[i] - cx, dy = track.y[i] - cy;
+    sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+  }
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const cos = Math.cos(-angle), sin = Math.sin(-angle);
+  const rotate = (x: number, y: number): [number, number] => {
+    const dx = x - cx, dy = y - cy;
+    return [dx * cos - dy * sin, -(dx * sin + dy * cos)]; // SVG zählt y nach unten
+  };
+
+  const raw = track.x.map((x, i) => rotate(x, track.y[i]));
+  const xs = raw.map((p) => p[0]), ys = raw.map((p) => p[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const pad = 34;
+  const scale = Math.min((width - 2 * pad) / (maxX - minX), (height - 2 * pad) / (maxY - minY));
+  const ox = width / 2 - ((minX + maxX) / 2) * scale;
+  const oy = height / 2 - ((minY + maxY) / 2) * scale;
+  const P = (x: number, y: number): [number, number] => {
+    const [rx, ry] = rotate(x, y);
+    return [rx * scale + ox, ry * scale + oy];
+  };
+
+  const pts = track.x.map((x, i) => P(x, track.y[i]));
+  const zonePts = zones.map((z) => P(z.x, z.y));
+
+  // Nummern dort hinsetzen, wo sie am weitesten von Strecke und anderen Punkten entfernt sind
+  const placed: [number, number][] = [];
+  const labels = zonePts.map(([zx, zy], i) => {
+    const obstacles = [...pts, ...zonePts.filter((_, j) => j !== i), ...placed];
+    let best: [number, number] = [zx + 16, zy];
+    let bestScore = -Infinity;
+    for (let k = 0; k < 24; k++) {
+      const ang = (k / 24) * 2 * Math.PI;
+      for (const r of [16, 22]) {
+        const c: [number, number] = [zx + Math.cos(ang) * r, zy + Math.sin(ang) * r];
+        if (c[0] < 10 || c[0] > width - 10 || c[1] < 12 || c[1] > height - 6) continue;
+        let min = Infinity;
+        for (const o of obstacles) min = Math.min(min, Math.hypot(o[0] - c[0], o[1] - c[1]));
+        const score = min - (r - 16) * 0.2;
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+    }
+    placed.push(best);
+    return best;
+  });
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" role="img" aria-label="Streckenkarte mit Bremszonen">
+      <polyline points={points(pts.map((p) => p[0]), pts.map((p) => p[1]))} fill="none" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      <line x1={pts[0][0]} y1={pts[0][1] - 8} x2={pts[0][0]} y2={pts[0][1] + 8} stroke={INK} strokeWidth={2} />
+      {zonePts.map(([x, y], i) => (
+        <g key={i}>
+          <circle cx={x} cy={y} r={4.5} fill={HIGHLIGHT} stroke={INK} strokeWidth={1.5} />
+          <text x={labels[i][0]} y={labels[i][1] + 4} textAnchor="middle" className={DIRECT}>{i + 1}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}

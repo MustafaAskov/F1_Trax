@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Python-Umgebung, API-Zwischenspeicher und statische Design-Entwürfe
+    ".venv/**",
+    ".cache/**",
+    "design/**",
   ]),
 ]);
 
