@@ -117,7 +117,7 @@ export type TelemetryStory = {
 };
 
 export function telemetryStory(
-  data: SessionData,
+  data: Pick<SessionData, "results" | "laps">,
   a: Telemetry,
   b: Telemetry,
   pairs: ZonePair[],

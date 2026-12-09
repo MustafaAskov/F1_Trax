@@ -1,15 +1,30 @@
-import { HIGHLIGHT, INK } from "@/lib/colors";
+import { useMemo, type PointerEvent } from "react";
+
+import { HIGHLIGHT, INK, PAPER } from "@/lib/colors";
 import type { BrakingZone, Track } from "@/lib/types";
 
 import { DIRECT, points } from "./util";
 
-type Props = { track: Track; zones: BrakingZone[]; width?: number; height?: number };
+type Point = { x: number; y: number };
+
+type Props = {
+  track: Track;
+  zones: BrakingZone[];
+  /** Cursor in Koordinaten der Daten (wie track.x / track.y) */
+  cursor?: Point | null;
+  /** Nummer der Zone, in der der Cursor steht (ab 1) */
+  activeZone?: number | null;
+  /** Wenn gesetzt, meldet die Karte die Mausposition in Koordinaten der Daten. */
+  onHover?: (p: Point | null) => void;
+  width?: number;
+  height?: number;
+};
 
 /**
- * Streckenkarte. OpenF1 liefert keine Ausrichtung der Karte; wir drehen die
- * Strecke so, dass ihre längste Ausdehnung waagerecht liegt (Hauptachse).
+ * Projektion und Beschriftung der Karte. OpenF1 liefert keine Ausrichtung;
+ * wir drehen die Strecke so, dass ihre längste Ausdehnung waagerecht liegt (Hauptachse).
  */
-export function TrackMap({ track, zones, width = 520, height = 230 }: Props) {
+function layout(track: Track, zones: BrakingZone[], width: number, height: number) {
   const n = track.x.length;
   const cx = track.x.reduce((s, v) => s + v, 0) / n;
   const cy = track.y.reduce((s, v) => s + v, 0) / n;
@@ -32,15 +47,20 @@ export function TrackMap({ track, zones, width = 520, height = 230 }: Props) {
   const scale = Math.min((width - 2 * pad) / (maxX - minX), (height - 2 * pad) / (maxY - minY));
   const ox = width / 2 - ((minX + maxX) / 2) * scale;
   const oy = height / 2 - ((minY + maxY) / 2) * scale;
-  const P = (x: number, y: number): [number, number] => {
+  const project = (x: number, y: number): [number, number] => {
     const [rx, ry] = rotate(x, y);
     return [rx * scale + ox, ry * scale + oy];
   };
+  /** Umkehrung von project: Bildpunkt zurück in Koordinaten der Daten. */
+  const unproject = (sx: number, sy: number): Point => {
+    const u = (sx - ox) / scale, v = -(sy - oy) / scale;
+    return { x: u * cos + v * sin + cx, y: -u * sin + v * cos + cy };
+  };
 
-  const pts = track.x.map((x, i) => P(x, track.y[i]));
+  const pts = track.x.map((x, i) => project(x, track.y[i]));
   const zonePts = zones
     .filter((z): z is BrakingZone & { x: number; y: number } => z.x != null && z.y != null)
-    .map((z) => P(z.x, z.y));
+    .map((z) => project(z.x, z.y));
 
   // Nummern dort hinsetzen, wo sie am weitesten von Strecke und anderen Punkten entfernt sind
   const placed: [number, number][] = [];
@@ -63,16 +83,47 @@ export function TrackMap({ track, zones, width = 520, height = 230 }: Props) {
     return best;
   });
 
+  return { project, unproject, pts, zonePts, labels };
+}
+
+export function TrackMap({ track, zones, cursor = null, activeZone = null, onHover, width = 520, height = 230 }: Props) {
+  // Die Beschriftungssuche ist teuer; sie hängt nicht vom Cursor ab
+  const { project, unproject, pts, zonePts, labels } = useMemo(
+    () => layout(track, zones, width, height),
+    [track, zones, width, height],
+  );
+
+  const interactive = onHover != null;
+  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onHover?.(unproject(((e.clientX - r.left) / r.width) * width, ((e.clientY - r.top) / r.height) * height));
+  };
+  const c = cursor ? project(cursor.x, cursor.y) : null;
+
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" role="img" aria-label="Streckenkarte mit Bremszonen">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className={`block h-auto w-full ${interactive ? "cursor-crosshair touch-pan-y" : ""}`}
+      role="img"
+      aria-label="Streckenkarte mit Bremszonen"
+      onPointerMove={interactive ? onMove : undefined}
+      onPointerDown={interactive ? onMove : undefined}
+      onPointerLeave={interactive ? (e) => e.pointerType === "mouse" && onHover(null) : undefined}
+    >
       <polyline points={points(pts.map((p) => p[0]), pts.map((p) => p[1]))} fill="none" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
       <line x1={pts[0][0]} y1={pts[0][1] - 8} x2={pts[0][0]} y2={pts[0][1] + 8} stroke={INK} strokeWidth={2} />
-      {zonePts.map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r={4.5} fill={HIGHLIGHT} stroke={INK} strokeWidth={1.5} />
-          <text x={labels[i][0]} y={labels[i][1] + 4} textAnchor="middle" className={DIRECT}>{i + 1}</text>
-        </g>
-      ))}
+      {zonePts.map(([x, y], i) => {
+        const active = activeZone === i + 1;
+        return (
+          <g key={i}>
+            <circle cx={x} cy={y} r={active ? 7 : 4.5} fill={HIGHLIGHT} stroke={INK} strokeWidth={active ? 2.5 : 1.5} />
+            <text x={labels[i][0]} y={labels[i][1] + 4} textAnchor="middle" className={DIRECT}>{i + 1}</text>
+          </g>
+        );
+      })}
+      {c && (
+        <circle cx={c[0]} cy={c[1]} r={6} fill={PAPER} stroke={INK} strokeWidth={3} pointerEvents="none" />
+      )}
     </svg>
   );
 }

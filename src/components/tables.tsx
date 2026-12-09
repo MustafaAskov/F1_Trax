@@ -57,7 +57,17 @@ export function ZoneDot({ n }: { n: number }) {
   );
 }
 
-export function BrakingTable({ pairs, codeA, codeB }: { pairs: ZonePair[]; codeA: string; codeB: string }) {
+type BrakingTableProps = {
+  pairs: ZonePair[];
+  codeA: string;
+  codeB: string;
+  /** Hervorgehobene Zone (ab 1) */
+  activeIndex?: number | null;
+  /** Wenn gesetzt, meldet die Tabelle die Zone unter der Maus. */
+  onZone?: (pair: ZonePair | null) => void;
+};
+
+export function BrakingTable({ pairs, codeA, codeB, activeIndex = null, onZone }: BrakingTableProps) {
   return (
     <table className="w-full border-collapse text-[14px] tabular-nums">
       <thead>
@@ -73,7 +83,12 @@ export function BrakingTable({ pairs, codeA, codeB }: { pairs: ZonePair[]; codeA
         {pairs.map((p) => {
           const clear = p.laterM != null && Math.abs(p.laterM) > p.uncertaintyM;
           return (
-            <tr key={p.index}>
+            <tr
+              key={p.index}
+              className={`${activeIndex === p.index ? "bg-band" : ""} ${onZone ? "cursor-default" : ""}`}
+              onMouseEnter={onZone ? () => onZone(p) : undefined}
+              onMouseLeave={onZone ? () => onZone(null) : undefined}
+            >
               <td className={`${TD} pr-2`}><ZoneDot n={p.index} /></td>
               <td className={`${TD} px-2 text-right`}>{unit(p.a.startM, "m")}</td>
               <td className={`${TD} px-2 text-right`}>{p.a.entryKmh} → {p.a.minKmh}</td>

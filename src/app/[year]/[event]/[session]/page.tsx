@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { DeltaChart } from "@/components/charts/DeltaChart";
 import { LapChart } from "@/components/charts/LapChart";
-import { SpeedTrace } from "@/components/charts/SpeedTrace";
-import { TrackMap } from "@/components/charts/TrackMap";
 import { TyreStrip } from "@/components/charts/TyreStrip";
 import { Masthead } from "@/components/Masthead";
-import { BrakingTable, Fact, ResultsTable } from "@/components/tables";
-import { comparisonPair, pairZones, stopsByDriver } from "@/lib/analysis";
+import { Fact, ResultsTable } from "@/components/tables";
+import { type DriverOption, TelemetryExplorer } from "@/components/TelemetryExplorer";
+import { H2, LABEL, SOURCE, SUB } from "@/components/typography";
+import { comparisonPair, stopsByDriver } from "@/lib/analysis";
 import { onPaper, TYRE_COLOR_WORDS, TYRE_NAMES } from "@/lib/colors";
 import { getIndex, getSessionData, getTelemetry } from "@/lib/data";
-import { laptime, numberWord, sessionName, unit } from "@/lib/format";
-import { brakingSummary, raceStory, strategyTitle, telemetryStory } from "@/lib/story";
+import { laptime, sessionName } from "@/lib/format";
+import { raceStory, strategyTitle } from "@/lib/story";
 import type { Result } from "@/lib/types";
 
 type Params = { year: string; event: string; session: string };
@@ -35,10 +34,8 @@ export async function generateMetadata({ params }: PageProps<"/[year]/[event]/[s
   };
 }
 
-const LABEL = "mb-2 border-t-2 border-ink pt-1.5 text-[11px] font-semibold tracking-[0.02em] text-muted uppercase";
-const H2 = "mb-1 font-serif text-[21px] leading-tight font-bold text-balance";
-const SUB = "mb-3 text-[13px] text-muted";
-const SOURCE = "mt-2 text-[12px] text-muted";
+/** Seiten, auf denen Fahrerwahl und Cursor schon freigeschaltet sind. */
+const INTERACTIVE = new Set(["2026/yas-marina/race"]);
 
 export default async function SessionPage({ params }: PageProps<"/[year]/[event]/[session]">) {
   const { year, event, session } = await params;
@@ -113,18 +110,16 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
       ? { lap: story.lastLeadChange.lap, label: `Runde ${story.lastLeadChange.lap}: ${nameOf(results[0].code)} übernimmt` }
       : null;
 
-  // Telemetrie-Vergleich: die zwei schnellsten Runden
+  // Telemetrie-Vergleich: zu Beginn die zwei schnellsten Runden
   const pair = comparisonPair(meta.telemetry);
   const [telA, telB] = pair
     ? await Promise.all(pair.map((code) => getTelemetry(year, event, session, code)))
     : [null, null];
-  const compare =
-    telA && telB
-      ? (() => {
-          const pairs = pairZones(telA, telB);
-          return { a: telA, b: telB, pairs, story: telemetryStory(data, telA, telB, pairs) };
-        })()
-      : null;
+  const telDrivers: DriverOption[] = Object.entries(meta.telemetry)
+    .sort((x, y) => x[1].lapTimeMs - y[1].lapTimeMs)
+    .map(([code, t]) => ({ code, name: nameOf(code), color: colorOf(code), lapTimeMs: t.lapTimeMs }));
+  // Nur die Runden mit Telemetrie gehen an den Browser, nicht alle Rundenzeiten
+  const telLaps = laps.filter((l) => meta.telemetry[l.driver]?.lap === l.lap);
 
   const dnfs = results.filter((r) => r.status !== "Finished").length;
 
@@ -167,55 +162,17 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
         </aside>
       </div>
 
-      {compare && (
-        <section className="mt-8 grid grid-cols-12 gap-x-8 border-t border-ink pt-6">
-          <div className="col-span-12 lg:col-span-7">
-            <div className={LABEL}>Telemetrie · schnellste Runde</div>
-            <h2 className={H2}>{compare.story.title}</h2>
-            <div className={SUB}>
-              Geschwindigkeit {nameOf(compare.a.driver)} gegen {nameOf(compare.b.driver)} · graue Bänder: Bremszonen{" "}
-              {nameOf(compare.a.driver)}
-            </div>
-            <SpeedTrace
-              a={{ tel: compare.a, color: colorOf(compare.a.driver), name: nameOf(compare.a.driver) }}
-              b={{ tel: compare.b, color: colorOf(compare.b.driver), name: nameOf(compare.b.driver) }}
-              annotation={compare.story.annotation}
-            />
-            <DeltaChart
-              a={{ tel: compare.a, name: nameOf(compare.a.driver) }}
-              b={{ tel: compare.b, name: nameOf(compare.b.driver) }}
-            />
-            <div className={SOURCE}>
-              {source} · Schnellste Runden: {compare.a.driver} Runde {compare.a.lap}, {compare.b.driver} Runde {compare.b.lap}
-            </div>
-          </div>
-
-          <div className="col-span-12 mt-8 lg:col-span-5 lg:mt-0">
-            <div className={LABEL}>Strecke</div>
-            {compare.pairs.length > 0 ? (
-              <>
-                <h2 className={H2}>
-                  {numberWord(compare.pairs.length, true)} Bremszonen auf{" "}
-                  {unit((track?.lengthM ?? compare.a.distance.at(-1)!) / 1000, "km", 1)}
-                </h2>
-                <div className={SUB}>
-                  {brakingSummary(compare.pairs, nameOf(compare.a.driver), nameOf(compare.b.driver))}
-                  {compare.a.brakingZones.some((z) => z.placedByDistance) &&
-                    " Für diese Runde fehlen Positionsdaten. Die Punkte auf der Karte sind über die Distanz geschätzt."}
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 className={H2}>{meta.circuit ?? "Streckenverlauf"}</h2>
-                <div className={SUB}>Für diese Runden liegen keine auswertbaren Bremsdaten vor.</div>
-              </>
-            )}
-            {track && <TrackMap track={track} zones={compare.a.brakingZones} />}
-            {compare.pairs.length > 0 && (
-              <BrakingTable pairs={compare.pairs} codeA={compare.a.driver} codeB={compare.b.driver} />
-            )}
-          </div>
-        </section>
+      {telA && telB && (
+        <TelemetryExplorer
+          dataPath={`${year}/${event}/${session}`}
+          drivers={telDrivers}
+          initial={[telA, telB]}
+          storyData={{ results, laps: telLaps }}
+          track={track}
+          circuit={meta.circuit ?? null}
+          source={source}
+          interactive={INTERACTIVE.has(`${year}/${event}/${session}`)}
+        />
       )}
 
       <section className="mt-8 grid grid-cols-12 gap-x-8 border-t border-ink pt-6">
