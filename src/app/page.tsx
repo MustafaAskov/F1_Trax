@@ -29,7 +29,7 @@ export default async function TitlePage() {
 
       <section className="-mt-4 border-b border-ink">
         <div className="ml-auto max-w-[960px]">
-          <TitleCar href="/rennen" src="/title/car.png" width={841} height={204} alt="Formel-1-Wagen in Seitenansicht" />
+          <TitleCar href="/rennen" label="Formel-1-Wagen in Seitenansicht. Anklicken, um zum Rennverzeichnis zu fahren." />
         </div>
       </section>
       <div className="mt-2 flex justify-between text-[13px] text-muted">

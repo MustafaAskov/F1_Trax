@@ -1,7 +1,7 @@
 """Bereitet das Titelbild vor: freistellen, Markenzeichen entfernen, zuschneiden.
 
 Eingabe:  design/title/car_original.png (generiertes Bild, Wagen schaut nach links)
-Ausgabe:  public/title/car.png (RGBA)
+Ausgabe:  design/title/car_cutout.png (RGBA), Grundlage für export_car_paths.py
 Benötigt: pip install "rembg[cpu]" pillow numpy  (nur für dieses Skript)
 """
 import math
@@ -13,7 +13,7 @@ from rembg import new_session, remove
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "design/title/car_original.png"
-OUT = ROOT / "public/title/car.png"
+OUT = ROOT / "design/title/car_cutout.png"
 
 # Radmitten im Originalbild (x, y) und Sektoren mit Reifenschrift,
 # gemessen als Winkel von der Senkrechten (oben bzw. unten)

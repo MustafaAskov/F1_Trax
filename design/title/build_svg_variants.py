@@ -1,6 +1,6 @@
 """Zeichnet den Titelwagen als Vektorgrafik nach und baut drei animierte Vorlagen.
 
-Quelle:  public/title/car.png (freigestellt, Logos entfernt, Wagen schaut nach links)
+Quelle:  design/title/car_cutout.png (freigestellt, Logos entfernt, Wagen schaut nach links)
 Ausgabe: design/title/variants/car-a.html  Linienzeichnung
          design/title/variants/car-b.html  Flächige Illustration
          design/title/variants/car-c.html  Silhouette mit Geschwindigkeitskurve
@@ -17,13 +17,16 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "public/title/car.png"
+SRC = ROOT / "design/title/car_cutout.png"
 OUT = ROOT / "design/title/variants"
 TEL = ROOT / "public/data/2026/yas-marina/race/telemetry/VER.json"
 
 # Radmitten und Radius im freigestellten Bild (per Hough-Kreissuche ermittelt)
 WHEELS = [(194.5, 132.5), (714.5, 134.5)]
 WHEEL_R = 57
+# Lackierung: Titan nur vorn, bis zur senkrechten Kante, an der das Rot beginnt.
+# Dahinter ist alles Carbon; dort sind graue Pixel Glanzlichter der Carbon-Struktur.
+LIVERY_SPLIT_X = 507
 
 # Palette der Nachtausgabe plus Lackierung
 PAPER, INK, MUTED, RULE = "#121211", "#ece8df", "#9b978d", "#34332f"
@@ -41,7 +44,7 @@ def masks(img: np.ndarray) -> dict[str, np.ndarray]:
     lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
     red = body & (r - np.maximum(g, b) > 50) & (r > 120)
     dark = body & ~red & (np.maximum(np.maximum(r, g), b) < 70)
-    silver = body & ~red & ~dark
+    silver = body & ~red & ~dark & (xx < LIVERY_SPLIT_X)
     light = silver & (lum > 175)
     return {"body": body, "silver": silver, "light": light, "red": red}
 
