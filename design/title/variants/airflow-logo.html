@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titelwagen · Luftstrom formt den Schriftzug (Prototyp)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: dark; --paper:#121211; --ink:#ece8df; --muted:#9b978d; --rule:#34332f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); overflow-x: clip; }
+body { font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+.page { max-width: 1360px; margin: 0 auto; padding: 24px 40px 32px; }
+.mast { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding-bottom: 8px; border-bottom: 3px double var(--ink); }
+.mast b { font: 700 40px/1 "Source Serif 4", Georgia, serif; letter-spacing: -0.02em; }
+.mast span { font-size: 12px; color: var(--muted); }
+.mast span:last-child { text-align: right; }
+.label { margin: 40px 0 8px; max-width: 760px; border-top: 2px solid var(--ink); padding-top: 6px; font-size: 11px;
+         font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; max-width: 760px; font: 700 44px/1.08 "Source Serif 4", Georgia, serif; letter-spacing: -0.015em; }
+.dek { margin: 12px 0 0; max-width: 640px; font: 19px/1.45 "Source Serif 4", Georgia, serif; color: #cfcac0; }
+.stage { position: relative; margin-top: 8px; padding-top: 90px; border-bottom: 1px solid var(--ink); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.car { position: relative; display: block; width: 100%; max-width: 960px; margin-left: auto; padding: 0; border: 0;
+       background: none; cursor: pointer; color: inherit; }
+.car:focus-visible { outline: 2px solid var(--ink); outline-offset: 8px; }
+.car svg { display: block; width: 100%; height: auto; overflow: visible; }
+.car:hover:not(.go) .shake, .car:focus-visible:not(.go) .shake { animation: idle 90ms steps(2) infinite; }
+@keyframes idle { to { transform: translateY(-0.6px); } }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.legend { display: flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 16px; height: 6px; }
+.foot button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--rule); padding: 2px 10px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .car .shake { animation: none !important; } }
+</style></head>
+<body><div class="page">
+  <header class="mast"><span>Rennanalysen aus offenen Daten</span><b>F1_Trax</b><span>Prototyp</span></header>
+  <div class="label">Prototyp · Luftstrom formt den Schriftzug</div>
+  <h1>Rennanalysen aus offenen Telemetriedaten</h1>
+  <p class="dek">Beim Klick drehen die Räder durch, der Wagen fährt los, und aus dem Luftstrom hinter ihm
+    formt sich der Schriftzug der Seite, bevor es weitergeht.</p>
+  <div class="stage" id="stage">
+    <canvas id="air" aria-hidden="true"></canvas>
+    <button class="car" id="car" type="button" aria-label="Formel-1-Wagen. Anklicken, um loszufahren.">
+      <svg viewBox="0 0 841 204" aria-hidden="true">
+        <g id="drive"><g class="shake"><g id="body">
+          <path d="M764.0,167.0 C762.8,168.3 759.2,173.7 760.0,175.0 C760.8,176.3 767.5,175.8 769.0,175.0 C770.5,174.2 769.3,171.3 769.0,170.0 C768.7,168.7 767.8,167.5 767.0,167.0 C766.2,166.5 765.2,165.7 764.0,167.0Z M139.0,109.0 C133.7,107.7 115.5,113.7 103.0,117.0 C90.5,120.3 77.8,124.0 64.0,129.0 C50.2,134.0 28.0,143.5 20.0,147.0 C12.0,150.5 16.7,148.7 16.0,150.0 C15.3,151.3 15.5,153.5 16.0,155.0 C16.5,156.5 17.5,158.0 19.0,159.0 C20.5,160.0 24.5,159.7 25.0,161.0 C25.5,162.3 22.5,165.2 22.0,167.0 C21.5,168.8 21.0,170.8 22.0,172.0 C23.0,173.2 9.0,173.8 28.0,174.0 C47.0,174.2 117.5,173.3 136.0,173.0 C154.5,172.7 138.3,172.7 139.0,172.0 C139.7,171.3 138.8,169.5 140.0,169.0 C141.2,168.5 146.2,171.3 146.0,169.0 C145.8,166.7 140.8,159.8 139.0,155.0 C137.2,150.2 135.7,145.0 135.0,140.0 C134.3,135.0 134.3,130.2 135.0,125.0 C135.7,119.8 144.3,110.3 139.0,109.0Z M727.0,47.0 C725.5,48.0 724.7,47.8 724.0,50.0 C723.3,52.2 722.3,55.5 723.0,60.0 C723.7,64.5 725.7,73.8 728.0,77.0 C730.3,80.2 733.0,77.2 737.0,79.0 C741.0,80.8 747.5,84.3 752.0,88.0 C756.5,91.7 760.7,96.0 764.0,101.0 C767.3,106.0 770.3,113.7 772.0,118.0 C773.7,122.3 773.7,123.3 774.0,127.0 C774.3,130.7 767.0,137.8 774.0,140.0 C781.0,142.2 808.8,143.8 816.0,140.0 C823.2,136.2 817.8,120.8 817.0,117.0 C816.2,113.2 812.2,117.8 811.0,117.0 C809.8,116.2 808.5,116.5 810.0,112.0 C811.5,107.5 817.7,95.8 820.0,90.0 C822.3,84.2 823.3,84.8 824.0,77.0 C824.7,69.2 834.5,48.7 824.0,43.0 C813.5,37.3 771.7,43.7 761.0,43.0 C750.3,42.3 760.5,39.8 760.0,39.0 C759.5,38.2 760.3,38.2 758.0,38.0 C755.7,37.8 749.0,37.0 746.0,38.0 C743.0,39.0 742.2,43.0 740.0,44.0 C737.8,45.0 735.2,43.5 733.0,44.0 C730.8,44.5 728.5,46.0 727.0,47.0Z M690.0,77.0 C689.2,72.8 685.5,60.0 684.0,56.0 C682.5,52.0 686.3,53.7 681.0,53.0 C675.7,52.3 668.5,54.7 652.0,52.0 C635.5,49.3 599.7,40.3 582.0,37.0 C564.3,33.7 558.2,32.8 546.0,32.0 C533.8,31.2 515.7,31.7 509.0,32.0 C502.3,32.3 508.2,33.5 506.0,34.0 C503.8,34.5 498.0,35.2 496.0,35.0 C494.0,34.8 494.3,34.0 494.0,33.0 C493.7,32.0 493.5,31.2 494.0,29.0 C494.5,26.8 497.2,21.8 497.0,20.0 C496.8,18.2 493.8,18.8 493.0,18.0 C492.2,17.2 494.8,15.5 492.0,15.0 C489.2,14.5 479.3,14.2 476.0,15.0 C472.7,15.8 472.7,18.2 472.0,20.0 C471.3,21.8 473.0,24.2 472.0,26.0 C471.0,27.8 467.5,29.3 466.0,31.0 C464.5,32.7 463.3,30.8 463.0,36.0 C462.7,41.2 464.2,57.3 464.0,62.0 C463.8,66.7 464.0,63.7 462.0,64.0 C460.0,64.3 454.3,63.8 452.0,64.0 C449.7,64.2 449.0,64.3 448.0,65.0 C447.0,65.7 447.5,67.5 446.0,68.0 C444.5,68.5 443.2,68.8 439.0,68.0 C434.8,67.2 428.0,64.3 421.0,63.0 C414.0,61.7 405.8,61.5 397.0,60.0 C388.2,58.5 377.3,55.0 368.0,54.0 C358.7,53.0 348.5,52.7 341.0,54.0 C333.5,55.3 329.7,57.0 323.0,62.0 C316.3,67.0 309.2,80.5 301.0,84.0 C292.8,87.5 282.3,82.3 274.0,83.0 C265.7,83.7 256.5,87.2 251.0,88.0 C245.5,88.8 243.7,88.8 241.0,88.0 C238.3,87.2 237.7,84.7 235.0,83.0 C232.3,81.3 227.5,79.0 225.0,78.0 C222.5,77.0 220.8,76.8 220.0,77.0 C219.2,77.2 218.0,77.5 220.0,79.0 C222.0,80.5 228.5,83.3 232.0,86.0 C235.5,88.7 238.0,91.0 241.0,95.0 C244.0,99.0 248.0,105.8 250.0,110.0 C252.0,114.2 252.5,114.2 253.0,120.0 C253.5,125.8 253.5,139.2 253.0,145.0 C252.5,150.8 252.0,150.7 250.0,155.0 C248.0,159.3 241.5,168.3 241.0,171.0 C240.5,173.7 245.7,171.7 247.0,171.0 C248.3,170.3 248.0,167.8 249.0,167.0 C250.0,166.2 252.5,167.7 253.0,166.0 C253.5,164.3 251.5,158.8 252.0,157.0 C252.5,155.2 254.2,151.8 256.0,155.0 C257.8,158.2 261.8,171.5 263.0,176.0 C264.2,180.5 253.3,181.0 263.0,182.0 C272.7,183.0 300.3,182.3 321.0,182.0 C341.7,181.7 333.5,180.7 387.0,180.0 C440.5,179.3 595.0,178.8 642.0,178.0 C689.0,177.2 664.7,176.2 669.0,175.0 C673.3,173.8 669.7,174.0 668.0,171.0 C666.3,168.0 661.0,161.0 659.0,157.0 C657.0,153.0 656.5,152.8 656.0,147.0 C655.5,141.2 655.5,127.8 656.0,122.0 C656.5,116.2 657.0,116.2 659.0,112.0 C661.0,107.8 665.0,101.0 668.0,97.0 C671.0,93.0 673.5,90.7 677.0,88.0 C680.5,85.3 686.8,82.8 689.0,81.0 C691.2,79.2 690.8,81.2 690.0,77.0Z M328.0,79.0 C327.5,77.8 327.3,75.3 330.0,73.0 C332.7,70.7 340.3,66.3 344.0,65.0 C347.7,63.7 350.2,65.7 352.0,65.0 C353.8,64.3 352.8,61.7 355.0,61.0 C357.2,60.3 359.7,60.2 365.0,61.0 C370.3,61.8 380.5,64.8 387.0,66.0 C393.5,67.2 399.3,67.2 404.0,68.0 C408.7,68.8 412.8,70.2 415.0,71.0 C417.2,71.8 416.7,72.2 417.0,73.0 C417.3,73.8 418.3,74.0 417.0,76.0 C415.7,78.0 411.3,83.3 409.0,85.0 C406.7,86.7 411.2,85.8 403.0,86.0 C394.8,86.2 367.7,86.5 360.0,86.0 C352.3,85.5 357.5,84.5 357.0,83.0 C356.5,81.5 356.7,78.2 357.0,77.0 C357.3,75.8 358.7,76.5 359.0,76.0 C359.3,75.5 361.5,74.3 359.0,74.0 C356.5,73.7 348.3,73.0 344.0,74.0 C339.7,75.0 335.7,79.2 333.0,80.0 C330.3,80.8 328.5,80.2 328.0,79.0Z" fill="#1d1d1f" fill-rule="evenodd"/>
+          <path d="M138.0,110.0 C137.3,107.5 139.7,108.0 131.0,110.0 C122.3,112.0 101.7,117.2 86.0,122.0 C70.3,126.8 48.0,134.8 37.0,139.0 C26.0,143.2 23.5,145.0 20.0,147.0 C16.5,149.0 16.7,149.8 16.0,151.0 C15.3,152.2 15.2,152.2 16.0,154.0 C16.8,155.8 20.0,159.2 21.0,162.0 C22.0,164.8 21.0,169.5 22.0,171.0 C23.0,172.5 26.2,172.3 27.0,171.0 C27.8,169.7 26.5,164.8 27.0,163.0 C27.5,161.2 28.8,160.5 30.0,160.0 C31.2,159.5 32.7,161.3 34.0,160.0 C35.3,158.7 36.0,154.5 38.0,152.0 C40.0,149.5 40.3,148.2 46.0,145.0 C51.7,141.8 64.5,136.0 72.0,133.0 C79.5,130.0 82.8,128.0 91.0,127.0 C99.2,126.0 115.5,126.5 121.0,127.0 C126.5,127.5 123.3,127.7 124.0,130.0 C124.7,132.3 123.8,136.7 125.0,141.0 C126.2,145.3 129.0,153.2 131.0,156.0 C133.0,158.8 135.7,158.3 137.0,158.0 C138.3,157.7 139.3,157.0 139.0,154.0 C138.7,151.0 135.7,144.8 135.0,140.0 C134.3,135.2 134.5,130.0 135.0,125.0 C135.5,120.0 138.7,112.5 138.0,110.0Z M506.0,36.0 C504.7,15.8 499.3,33.3 498.0,31.0 C496.7,28.7 499.3,24.7 498.0,22.0 C496.7,19.3 493.3,16.2 490.0,15.0 C486.7,13.8 480.8,14.3 478.0,15.0 C475.2,15.7 474.2,17.0 473.0,19.0 C471.8,21.0 472.5,24.5 471.0,27.0 C469.5,29.5 465.3,28.3 464.0,34.0 C462.7,39.7 463.7,56.0 463.0,61.0 C462.3,66.0 465.5,63.2 460.0,64.0 C454.5,64.8 445.3,67.7 430.0,66.0 C414.7,64.3 382.8,56.0 368.0,54.0 C353.2,52.0 348.5,52.7 341.0,54.0 C333.5,55.3 329.8,57.0 323.0,62.0 C316.2,67.0 307.7,80.5 300.0,84.0 C292.3,87.5 284.2,82.5 277.0,83.0 C269.8,83.5 263.7,86.5 257.0,87.0 C250.3,87.5 240.5,85.5 237.0,86.0 C233.5,86.5 235.3,88.7 236.0,90.0 C236.7,91.3 237.7,93.5 241.0,94.0 C244.3,94.5 253.0,92.7 256.0,93.0 C259.0,93.3 258.5,93.7 259.0,96.0 C259.5,98.3 259.5,103.7 259.0,107.0 C258.5,110.3 256.3,112.0 256.0,116.0 C255.7,120.0 257.5,126.8 257.0,131.0 C256.5,135.2 253.3,138.7 253.0,141.0 C252.7,143.3 248.8,144.2 255.0,145.0 C261.2,145.8 283.8,146.2 290.0,146.0 C296.2,145.8 291.7,146.2 292.0,144.0 C292.3,141.8 290.7,136.7 292.0,133.0 C293.3,129.3 290.3,123.8 300.0,122.0 C309.7,120.2 341.3,122.3 350.0,122.0 C358.7,121.7 351.7,121.5 352.0,120.0 C352.3,118.5 351.5,114.7 352.0,113.0 C352.5,111.3 351.8,110.5 355.0,110.0 C358.2,109.5 367.8,109.5 371.0,110.0 C374.2,110.5 373.7,110.7 374.0,113.0 C374.3,115.3 375.3,121.7 373.0,124.0 C370.7,126.3 362.2,126.2 360.0,127.0 C357.8,127.8 358.5,127.8 360.0,129.0 C361.5,130.2 366.7,133.0 369.0,134.0 C371.3,135.0 370.8,135.8 374.0,135.0 C377.2,134.2 379.2,129.5 388.0,129.0 C396.8,128.5 414.3,130.2 427.0,132.0 C439.7,133.8 451.3,136.3 464.0,140.0 C476.7,143.7 496.0,152.0 503.0,154.0 C510.0,156.0 505.5,171.7 506.0,152.0 C506.5,132.3 507.3,56.2 506.0,36.0Z M350.0,62.0 C350.3,59.8 351.0,59.5 353.0,59.0 C355.0,58.5 359.3,58.3 362.0,59.0 C364.7,59.7 362.0,61.5 369.0,63.0 C376.0,64.5 397.0,66.3 404.0,68.0 C411.0,69.7 409.8,70.8 411.0,73.0 C412.2,75.2 411.3,79.2 411.0,81.0 C410.7,82.8 410.3,83.2 409.0,84.0 C407.7,84.8 410.7,85.7 403.0,86.0 C395.3,86.3 370.2,86.5 363.0,86.0 C355.8,85.5 360.5,84.7 360.0,83.0 C359.5,81.3 361.5,77.8 360.0,76.0 C358.5,74.2 352.7,74.3 351.0,72.0 C349.3,69.7 349.7,64.2 350.0,62.0Z" fill="#a8a7a2" fill-rule="evenodd"/>
+          <path d="M365.0,90.0 C364.8,91.8 365.3,97.0 366.0,99.0 C366.7,101.0 367.2,101.2 369.0,102.0 C370.8,102.8 361.3,103.3 377.0,104.0 C392.7,104.7 442.3,105.0 463.0,106.0 C483.7,107.0 493.8,109.7 501.0,110.0 C508.2,110.3 505.2,110.8 506.0,108.0 C506.8,105.2 506.3,95.8 506.0,93.0 C505.7,90.2 516.7,91.3 504.0,91.0 C491.3,90.7 443.5,92.2 430.0,91.0 C416.5,89.8 426.0,84.5 423.0,84.0 C420.0,83.5 421.3,87.3 412.0,88.0 C402.7,88.7 374.8,87.7 367.0,88.0 C359.2,88.3 365.2,88.2 365.0,90.0Z M506.0,64.0 C504.8,62.2 501.3,61.8 499.0,63.0 C496.7,64.2 498.8,69.5 492.0,71.0 C485.2,72.5 462.3,71.3 458.0,72.0 C453.7,72.7 458.3,74.3 466.0,75.0 C473.7,75.7 497.3,76.2 504.0,76.0 C510.7,75.8 505.7,76.0 506.0,74.0 C506.3,72.0 507.2,65.8 506.0,64.0Z" fill="#d3d2cc" fill-rule="evenodd"/>
+          <path d="M333.0,103.0 C332.8,103.8 333.3,105.3 335.0,106.0 C336.7,106.7 337.2,107.0 343.0,107.0 C348.8,107.0 365.8,106.7 370.0,106.0 C374.2,105.3 370.3,103.8 368.0,103.0 C365.7,102.2 361.3,101.3 356.0,101.0 C350.7,100.7 339.8,100.7 336.0,101.0 C332.2,101.3 333.2,102.2 333.0,103.0Z M507.0,77.0 C506.0,90.0 506.5,138.8 507.0,152.0 C507.5,165.2 490.3,155.5 510.0,156.0 C529.7,156.5 603.5,155.5 625.0,155.0 C646.5,154.5 636.5,157.8 639.0,153.0 C641.5,148.2 640.3,132.0 640.0,126.0 C639.7,120.0 638.3,119.5 637.0,117.0 C635.7,114.5 646.2,116.7 632.0,111.0 C617.8,105.3 571.8,89.2 552.0,83.0 C532.2,76.8 520.5,75.0 513.0,74.0 C505.5,73.0 508.0,64.0 507.0,77.0Z" fill="#e0261f" fill-rule="evenodd"/>
+          <path d="M764.0,167.0 C762.8,168.3 759.2,173.7 760.0,175.0 C760.8,176.3 767.5,175.8 769.0,175.0 C770.5,174.2 769.3,171.3 769.0,170.0 C768.7,168.7 767.8,167.5 767.0,167.0 C766.2,166.5 765.2,165.7 764.0,167.0Z M139.0,109.0 C133.7,107.7 115.5,113.7 103.0,117.0 C90.5,120.3 77.8,124.0 64.0,129.0 C50.2,134.0 28.0,143.5 20.0,147.0 C12.0,150.5 16.7,148.7 16.0,150.0 C15.3,151.3 15.5,153.5 16.0,155.0 C16.5,156.5 17.5,158.0 19.0,159.0 C20.5,160.0 24.5,159.7 25.0,161.0 C25.5,162.3 22.5,165.2 22.0,167.0 C21.5,168.8 21.0,170.8 22.0,172.0 C23.0,173.2 9.0,173.8 28.0,174.0 C47.0,174.2 117.5,173.3 136.0,173.0 C154.5,172.7 138.3,172.7 139.0,172.0 C139.7,171.3 138.8,169.5 140.0,169.0 C141.2,168.5 146.2,171.3 146.0,169.0 C145.8,166.7 140.8,159.8 139.0,155.0 C137.2,150.2 135.7,145.0 135.0,140.0 C134.3,135.0 134.3,130.2 135.0,125.0 C135.7,119.8 144.3,110.3 139.0,109.0Z M727.0,47.0 C725.5,48.0 724.7,47.8 724.0,50.0 C723.3,52.2 722.3,55.5 723.0,60.0 C723.7,64.5 725.7,73.8 728.0,77.0 C730.3,80.2 733.0,77.2 737.0,79.0 C741.0,80.8 747.5,84.3 752.0,88.0 C756.5,91.7 760.7,96.0 764.0,101.0 C767.3,106.0 770.3,113.7 772.0,118.0 C773.7,122.3 773.7,123.3 774.0,127.0 C774.3,130.7 767.0,137.8 774.0,140.0 C781.0,142.2 808.8,143.8 816.0,140.0 C823.2,136.2 817.8,120.8 817.0,117.0 C816.2,113.2 812.2,117.8 811.0,117.0 C809.8,116.2 808.5,116.5 810.0,112.0 C811.5,107.5 817.7,95.8 820.0,90.0 C822.3,84.2 823.3,84.8 824.0,77.0 C824.7,69.2 834.5,48.7 824.0,43.0 C813.5,37.3 771.7,43.7 761.0,43.0 C750.3,42.3 760.5,39.8 760.0,39.0 C759.5,38.2 760.3,38.2 758.0,38.0 C755.7,37.8 749.0,37.0 746.0,38.0 C743.0,39.0 742.2,43.0 740.0,44.0 C737.8,45.0 735.2,43.5 733.0,44.0 C730.8,44.5 728.5,46.0 727.0,47.0Z M690.0,77.0 C689.2,72.8 685.5,60.0 684.0,56.0 C682.5,52.0 686.3,53.7 681.0,53.0 C675.7,52.3 668.5,54.7 652.0,52.0 C635.5,49.3 599.7,40.3 582.0,37.0 C564.3,33.7 558.2,32.8 546.0,32.0 C533.8,31.2 515.7,31.7 509.0,32.0 C502.3,32.3 508.2,33.5 506.0,34.0 C503.8,34.5 498.0,35.2 496.0,35.0 C494.0,34.8 494.3,34.0 494.0,33.0 C493.7,32.0 493.5,31.2 494.0,29.0 C494.5,26.8 497.2,21.8 497.0,20.0 C496.8,18.2 493.8,18.8 493.0,18.0 C492.2,17.2 494.8,15.5 492.0,15.0 C489.2,14.5 479.3,14.2 476.0,15.0 C472.7,15.8 472.7,18.2 472.0,20.0 C471.3,21.8 473.0,24.2 472.0,26.0 C471.0,27.8 467.5,29.3 466.0,31.0 C464.5,32.7 463.3,30.8 463.0,36.0 C462.7,41.2 464.2,57.3 464.0,62.0 C463.8,66.7 464.0,63.7 462.0,64.0 C460.0,64.3 454.3,63.8 452.0,64.0 C449.7,64.2 449.0,64.3 448.0,65.0 C447.0,65.7 447.5,67.5 446.0,68.0 C444.5,68.5 443.2,68.8 439.0,68.0 C434.8,67.2 428.0,64.3 421.0,63.0 C414.0,61.7 405.8,61.5 397.0,60.0 C388.2,58.5 377.3,55.0 368.0,54.0 C358.7,53.0 348.5,52.7 341.0,54.0 C333.5,55.3 329.7,57.0 323.0,62.0 C316.3,67.0 309.2,80.5 301.0,84.0 C292.8,87.5 282.3,82.3 274.0,83.0 C265.7,83.7 256.5,87.2 251.0,88.0 C245.5,88.8 243.7,88.8 241.0,88.0 C238.3,87.2 237.7,84.7 235.0,83.0 C232.3,81.3 227.5,79.0 225.0,78.0 C222.5,77.0 220.8,76.8 220.0,77.0 C219.2,77.2 218.0,77.5 220.0,79.0 C222.0,80.5 228.5,83.3 232.0,86.0 C235.5,88.7 238.0,91.0 241.0,95.0 C244.0,99.0 248.0,105.8 250.0,110.0 C252.0,114.2 252.5,114.2 253.0,120.0 C253.5,125.8 253.5,139.2 253.0,145.0 C252.5,150.8 252.0,150.7 250.0,155.0 C248.0,159.3 241.5,168.3 241.0,171.0 C240.5,173.7 245.7,171.7 247.0,171.0 C248.3,170.3 248.0,167.8 249.0,167.0 C250.0,166.2 252.5,167.7 253.0,166.0 C253.5,164.3 251.5,158.8 252.0,157.0 C252.5,155.2 254.2,151.8 256.0,155.0 C257.8,158.2 261.8,171.5 263.0,176.0 C264.2,180.5 253.3,181.0 263.0,182.0 C272.7,183.0 300.3,182.3 321.0,182.0 C341.7,181.7 333.5,180.7 387.0,180.0 C440.5,179.3 595.0,178.8 642.0,178.0 C689.0,177.2 664.7,176.2 669.0,175.0 C673.3,173.8 669.7,174.0 668.0,171.0 C666.3,168.0 661.0,161.0 659.0,157.0 C657.0,153.0 656.5,152.8 656.0,147.0 C655.5,141.2 655.5,127.8 656.0,122.0 C656.5,116.2 657.0,116.2 659.0,112.0 C661.0,107.8 665.0,101.0 668.0,97.0 C671.0,93.0 673.5,90.7 677.0,88.0 C680.5,85.3 686.8,82.8 689.0,81.0 C691.2,79.2 690.8,81.2 690.0,77.0Z M328.0,79.0 C327.5,77.8 327.3,75.3 330.0,73.0 C332.7,70.7 340.3,66.3 344.0,65.0 C347.7,63.7 350.2,65.7 352.0,65.0 C353.8,64.3 352.8,61.7 355.0,61.0 C357.2,60.3 359.7,60.2 365.0,61.0 C370.3,61.8 380.5,64.8 387.0,66.0 C393.5,67.2 399.3,67.2 404.0,68.0 C408.7,68.8 412.8,70.2 415.0,71.0 C417.2,71.8 416.7,72.2 417.0,73.0 C417.3,73.8 418.3,74.0 417.0,76.0 C415.7,78.0 411.3,83.3 409.0,85.0 C406.7,86.7 411.2,85.8 403.0,86.0 C394.8,86.2 367.7,86.5 360.0,86.0 C352.3,85.5 357.5,84.5 357.0,83.0 C356.5,81.5 356.7,78.2 357.0,77.0 C357.3,75.8 358.7,76.5 359.0,76.0 C359.3,75.5 361.5,74.3 359.0,74.0 C356.5,73.7 348.3,73.0 344.0,74.0 C339.7,75.0 335.7,79.2 333.0,80.0 C330.3,80.8 328.5,80.2 328.0,79.0Z" fill="none" stroke="#5a5954" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"/>
+          <g id="wheels"></g>
+        </g></g></g>
+      </svg>
+    </button>
+  </div>
+  <div class="foot">
+    <span class="legend">Luftgeschwindigkeit relativ zur Anströmung (stilisiert):
+      <span>gestaut</span><i style="background:#24408f"></i><i style="background:#2f6fd0"></i><i style="background:#3fb4d8"></i><i style="background:#9fd8d6"></i><i style="background:#ece8df"></i><i style="background:#f2c879"></i><i style="background:#f2994a"></i><i style="background:#e0261f"></i><span>schneller</span> · keine Simulation der echten Aerodynamik</span>
+    <span><span data-status>Wagen anklicken zum Starten</span> <button type="button" data-reset>Zurücksetzen</button></span>
+  </div>
+</div>
+<script>
+const CAR = { w: 841, h: 204, body: "M764.0,167.0 C762.8,168.3 759.2,173.7 760.0,175.0 C760.8,176.3 767.5,175.8 769.0,175.0 C770.5,174.2 769.3,171.3 769.0,170.0 C768.7,168.7 767.8,167.5 767.0,167.0 C766.2,166.5 765.2,165.7 764.0,167.0Z M139.0,109.0 C133.7,107.7 115.5,113.7 103.0,117.0 C90.5,120.3 77.8,124.0 64.0,129.0 C50.2,134.0 28.0,143.5 20.0,147.0 C12.0,150.5 16.7,148.7 16.0,150.0 C15.3,151.3 15.5,153.5 16.0,155.0 C16.5,156.5 17.5,158.0 19.0,159.0 C20.5,160.0 24.5,159.7 25.0,161.0 C25.5,162.3 22.5,165.2 22.0,167.0 C21.5,168.8 21.0,170.8 22.0,172.0 C23.0,173.2 9.0,173.8 28.0,174.0 C47.0,174.2 117.5,173.3 136.0,173.0 C154.5,172.7 138.3,172.7 139.0,172.0 C139.7,171.3 138.8,169.5 140.0,169.0 C141.2,168.5 146.2,171.3 146.0,169.0 C145.8,166.7 140.8,159.8 139.0,155.0 C137.2,150.2 135.7,145.0 135.0,140.0 C134.3,135.0 134.3,130.2 135.0,125.0 C135.7,119.8 144.3,110.3 139.0,109.0Z M727.0,47.0 C725.5,48.0 724.7,47.8 724.0,50.0 C723.3,52.2 722.3,55.5 723.0,60.0 C723.7,64.5 725.7,73.8 728.0,77.0 C730.3,80.2 733.0,77.2 737.0,79.0 C741.0,80.8 747.5,84.3 752.0,88.0 C756.5,91.7 760.7,96.0 764.0,101.0 C767.3,106.0 770.3,113.7 772.0,118.0 C773.7,122.3 773.7,123.3 774.0,127.0 C774.3,130.7 767.0,137.8 774.0,140.0 C781.0,142.2 808.8,143.8 816.0,140.0 C823.2,136.2 817.8,120.8 817.0,117.0 C816.2,113.2 812.2,117.8 811.0,117.0 C809.8,116.2 808.5,116.5 810.0,112.0 C811.5,107.5 817.7,95.8 820.0,90.0 C822.3,84.2 823.3,84.8 824.0,77.0 C824.7,69.2 834.5,48.7 824.0,43.0 C813.5,37.3 771.7,43.7 761.0,43.0 C750.3,42.3 760.5,39.8 760.0,39.0 C759.5,38.2 760.3,38.2 758.0,38.0 C755.7,37.8 749.0,37.0 746.0,38.0 C743.0,39.0 742.2,43.0 740.0,44.0 C737.8,45.0 735.2,43.5 733.0,44.0 C730.8,44.5 728.5,46.0 727.0,47.0Z M690.0,77.0 C689.2,72.8 685.5,60.0 684.0,56.0 C682.5,52.0 686.3,53.7 681.0,53.0 C675.7,52.3 668.5,54.7 652.0,52.0 C635.5,49.3 599.7,40.3 582.0,37.0 C564.3,33.7 558.2,32.8 546.0,32.0 C533.8,31.2 515.7,31.7 509.0,32.0 C502.3,32.3 508.2,33.5 506.0,34.0 C503.8,34.5 498.0,35.2 496.0,35.0 C494.0,34.8 494.3,34.0 494.0,33.0 C493.7,32.0 493.5,31.2 494.0,29.0 C494.5,26.8 497.2,21.8 497.0,20.0 C496.8,18.2 493.8,18.8 493.0,18.0 C492.2,17.2 494.8,15.5 492.0,15.0 C489.2,14.5 479.3,14.2 476.0,15.0 C472.7,15.8 472.7,18.2 472.0,20.0 C471.3,21.8 473.0,24.2 472.0,26.0 C471.0,27.8 467.5,29.3 466.0,31.0 C464.5,32.7 463.3,30.8 463.0,36.0 C462.7,41.2 464.2,57.3 464.0,62.0 C463.8,66.7 464.0,63.7 462.0,64.0 C460.0,64.3 454.3,63.8 452.0,64.0 C449.7,64.2 449.0,64.3 448.0,65.0 C447.0,65.7 447.5,67.5 446.0,68.0 C444.5,68.5 443.2,68.8 439.0,68.0 C434.8,67.2 428.0,64.3 421.0,63.0 C414.0,61.7 405.8,61.5 397.0,60.0 C388.2,58.5 377.3,55.0 368.0,54.0 C358.7,53.0 348.5,52.7 341.0,54.0 C333.5,55.3 329.7,57.0 323.0,62.0 C316.3,67.0 309.2,80.5 301.0,84.0 C292.8,87.5 282.3,82.3 274.0,83.0 C265.7,83.7 256.5,87.2 251.0,88.0 C245.5,88.8 243.7,88.8 241.0,88.0 C238.3,87.2 237.7,84.7 235.0,83.0 C232.3,81.3 227.5,79.0 225.0,78.0 C222.5,77.0 220.8,76.8 220.0,77.0 C219.2,77.2 218.0,77.5 220.0,79.0 C222.0,80.5 228.5,83.3 232.0,86.0 C235.5,88.7 238.0,91.0 241.0,95.0 C244.0,99.0 248.0,105.8 250.0,110.0 C252.0,114.2 252.5,114.2 253.0,120.0 C253.5,125.8 253.5,139.2 253.0,145.0 C252.5,150.8 252.0,150.7 250.0,155.0 C248.0,159.3 241.5,168.3 241.0,171.0 C240.5,173.7 245.7,171.7 247.0,171.0 C248.3,170.3 248.0,167.8 249.0,167.0 C250.0,166.2 252.5,167.7 253.0,166.0 C253.5,164.3 251.5,158.8 252.0,157.0 C252.5,155.2 254.2,151.8 256.0,155.0 C257.8,158.2 261.8,171.5 263.0,176.0 C264.2,180.5 253.3,181.0 263.0,182.0 C272.7,183.0 300.3,182.3 321.0,182.0 C341.7,181.7 333.5,180.7 387.0,180.0 C440.5,179.3 595.0,178.8 642.0,178.0 C689.0,177.2 664.7,176.2 669.0,175.0 C673.3,173.8 669.7,174.0 668.0,171.0 C666.3,168.0 661.0,161.0 659.0,157.0 C657.0,153.0 656.5,152.8 656.0,147.0 C655.5,141.2 655.5,127.8 656.0,122.0 C656.5,116.2 657.0,116.2 659.0,112.0 C661.0,107.8 665.0,101.0 668.0,97.0 C671.0,93.0 673.5,90.7 677.0,88.0 C680.5,85.3 686.8,82.8 689.0,81.0 C691.2,79.2 690.8,81.2 690.0,77.0Z M328.0,79.0 C327.5,77.8 327.3,75.3 330.0,73.0 C332.7,70.7 340.3,66.3 344.0,65.0 C347.7,63.7 350.2,65.7 352.0,65.0 C353.8,64.3 352.8,61.7 355.0,61.0 C357.2,60.3 359.7,60.2 365.0,61.0 C370.3,61.8 380.5,64.8 387.0,66.0 C393.5,67.2 399.3,67.2 404.0,68.0 C408.7,68.8 412.8,70.2 415.0,71.0 C417.2,71.8 416.7,72.2 417.0,73.0 C417.3,73.8 418.3,74.0 417.0,76.0 C415.7,78.0 411.3,83.3 409.0,85.0 C406.7,86.7 411.2,85.8 403.0,86.0 C394.8,86.2 367.7,86.5 360.0,86.0 C352.3,85.5 357.5,84.5 357.0,83.0 C356.5,81.5 356.7,78.2 357.0,77.0 C357.3,75.8 358.7,76.5 359.0,76.0 C359.3,75.5 361.5,74.3 359.0,74.0 C356.5,73.7 348.3,73.0 344.0,74.0 C339.7,75.0 335.7,79.2 333.0,80.0 C330.3,80.8 328.5,80.2 328.0,79.0Z", wheels: [[194.5, 132.5], [714.5, 134.5]], r: 57 };
+const RED = "#e0261f";
+const STEPS = ["#24408f", "#2f6fd0", "#3fb4d8", "#9fd8d6", "#ece8df", "#f2c879", "#f2994a", "#e0261f"];
+const GROUND = CAR.wheels[0][1] + CAR.r;            // Fahrbahn in Wagen-Einheiten
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- Räder ----------
+const NS = "http://www.w3.org/2000/svg";
+const spinEls = CAR.wheels.map(([cx, cy]) => {
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("transform", `translate(${cx},${cy})`);
+  const arc = (a0, a1, r = 46) => {
+    const p = (a) => [r * Math.cos(a * Math.PI / 180), r * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(1));
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0},${y0} A${r},${r} 0 0 1 ${x1},${y1}`;
+  };
+  let spokes = "";
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * 2 * Math.PI;
+    spokes += `<line x1="0" y1="0" x2="${(30 * Math.cos(a)).toFixed(1)}" y2="${(30 * Math.sin(a)).toFixed(1)}"/>`;
+  }
+  g.innerHTML = `<g class="spin">
+    <circle r="${CAR.r}" fill="#151517"/><circle r="${CAR.r - 1}" fill="none" stroke="#2a2a2d" stroke-width="2"/>
+    <path d="${arc(125, 235)} ${arc(-55, 55)}" fill="none" stroke="${RED}" stroke-width="4.5" stroke-linecap="round"/>
+    <circle r="35" fill="#0b0b0c" stroke="#2c2c30" stroke-width="2"/>
+    <g stroke="#3a3a3f" stroke-width="2.2">${spokes}</g><circle r="7" fill="${RED}"/></g>`;
+  document.getElementById("wheels").appendChild(g);
+  return g.firstElementChild;
+});
+
+// ---------- Potentialströmung um die Karosserie (einmal beim Laden) ----------
+const F = { x0: -460, y0: -170, x1: CAR.w + 460, y1: GROUND, cell: 4 };
+F.gw = Math.ceil((F.x1 - F.x0) / F.cell) + 1; F.gh = Math.ceil((F.y1 - F.y0) / F.cell) + 1;
+let U = null, V = null, SOLID = null;
+// Die Laplace-Gleichung läuft in einem Web Worker, damit die Seite beim Laden nicht stockt.
+const SOLVER = `onmessage = (e) => {
+  const { W, H, cell, solid } = e.data, n = W * H, S = solid;
+  const phi = new Float32Array(n);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) phi[j * W + i] = i * cell;
+  const w = 1.85;
+  for (let it = 0; it < 260; it++) for (let j = 0; j < H; j++) for (let i = 1; i < W - 1; i++) {
+    const k = j * W + i; if (S[k]) continue;
+    const p = phi[k];
+    const l = S[k - 1] ? p : phi[k - 1], r = S[k + 1] ? p : phi[k + 1];
+    const u = j === 0 || S[k - W] ? p : phi[k - W], d = j === H - 1 || S[k + W] ? p : phi[k + W];
+    phi[k] = p + w * ((l + r + u + d) / 4 - p);
+  }
+  const U = new Float32Array(n), V = new Float32Array(n);
+  for (let j = 0; j < H; j++) for (let i = 1; i < W - 1; i++) {
+    const k = j * W + i; if (S[k]) continue;
+    const p = phi[k];
+    const l = S[k - 1] ? p : phi[k - 1], r = S[k + 1] ? p : phi[k + 1];
+    const u = j === 0 || S[k - W] ? p : phi[k - W], d = j === H - 1 || S[k + W] ? p : phi[k + W];
+    U[k] = (r - l) / (2 * cell); V[k] = (d - u) / (2 * cell);
+  }
+  for (let j = 0; j < H; j++) { U[j * W] = U[j * W + 1]; U[j * W + W - 1] = U[j * W + W - 2]; }
+  postMessage({ U, V }, [U.buffer, V.buffer]);
+};`;
+function solveField() {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const W = F.gw, H = F.gh, n = W * H;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    x.setTransform(1 / F.cell, 0, 0, 1 / F.cell, -F.x0 / F.cell, -F.y0 / F.cell);
+    x.fill(new Path2D(CAR.body));
+    for (const [cx, cy] of CAR.wheels) { x.beginPath(); x.arc(cx, cy, CAR.r, 0, 2 * Math.PI); x.fill(); }
+    const a = x.getImageData(0, 0, W, H).data;
+    SOLID = new Uint8Array(n);
+    for (let i = 0; i < n; i++) SOLID[i] = a[i * 4 + 3] > 60 ? 1 : 0;
+    const worker = new Worker(URL.createObjectURL(new Blob([SOLVER], { type: "text/javascript" })));
+    worker.onmessage = (e) => {
+      U = e.data.U; V = e.data.V; worker.terminate();
+      console.info(`Strömungsfeld ${W}×${H} in ${(performance.now() - t0).toFixed(0)} ms (Worker)`);
+      resolve();
+    };
+    worker.postMessage({ W, H, cell: F.cell, solid: SOLID.slice() });
+  });
+}
+
+// Geschwindigkeit (relativ zur Anströmung = 1) im Wagen-Koordinatensystem, bilinear
+function flowAt(ux, uy, out) {
+  const gx = (ux - F.x0) / F.cell, gy = (uy - F.y0) / F.cell;
+  if (gx < 0 || gx >= F.gw - 1 || gy < 0 || gy >= F.gh - 1) { out.u = 1; out.v = 0; out.solid = gy >= F.gh - 1; return out; }
+  const i = gx | 0, j = gy | 0, fx = gx - i, fy = gy - j, k = j * F.gw + i;
+  if (SOLID[k] && SOLID[k + 1] && SOLID[k + F.gw] && SOLID[k + F.gw + 1]) { out.solid = true; return out; }
+  out.solid = false;
+  const b = (A) => (A[k] * (1 - fx) + A[k + 1] * fx) * (1 - fy) + (A[k + F.gw] * (1 - fx) + A[k + F.gw + 1] * fx) * fy;
+  out.u = b(U); out.v = b(V);
+  return out;
+}
+
+// ---------- Wirbel im Nachlauf ----------
+let vortices = [], shedDist = 0, shedSign = 1;
+const SHED = [ { x: CAR.w - 8, y: 30, s: 1 }, { x: CAR.w + 2, y: GROUND - 26, s: -1 } ]; // Heckflügel, Diffusor
+function updateVortices(dt, uRel) {
+  shedDist += uRel * dt;
+  if (shedDist > 34) {
+    shedDist = 0;
+    for (const src of SHED) vortices.push({ x: src.x, y: src.y + (Math.random() - 0.5) * 6, g: src.s * shedSign * 0.38, rc: 14, age: 0 });
+    shedSign *= -1;
+  }
+  for (const v of vortices) {
+    v.age += dt; v.x += 0.75 * uRel * dt; v.y += Math.sin(v.age * 3 + v.x * 0.02) * 6 * dt;
+    v.rc = 14 + v.age * 10; v.g *= Math.exp(-dt * 0.35);
+  }
+  vortices = vortices.filter((v) => v.x < F.x1 + 200 && Math.abs(v.g) > 0.02);
+}
+// Zusätzliche Geschwindigkeit durch Wirbel und Nachlauf, relativ zur Anströmung
+function wakeAt(ux, uy, out) {
+  let du = 0, dv = 0;
+  const behind = ux - (CAR.w - 30);
+  if (behind > -60) {
+    for (const v of vortices) {
+      const dx = ux - v.x, dy = uy - v.y, r2 = dx * dx + dy * dy + v.rc * v.rc;
+      if (r2 > 25000) continue;
+      const k = v.g * v.rc / r2 * 18;
+      du += -dy * k / 18; dv += dx * k / 18;
+    }
+    if (behind > 0) {
+      // Geschwindigkeitsdefizit hinter dem Heck, nach hinten abklingend
+      const deficit = 0.45 * Math.exp(-behind / 380) * Math.exp(-(((uy - 110) / 70) ** 2));
+      du -= deficit;
+    }
+  }
+  out.u += du; out.v += dv;
+  return out;
+}
+
+// ---------- Bühne ----------
+const stage = document.getElementById("stage"), canvas = document.getElementById("air"), ctx = canvas.getContext("2d");
+const carBtn = document.getElementById("car"), svg = carBtn.querySelector("svg");
+const drive = document.getElementById("drive"), bodyG = document.getElementById("body");
+const status = document.querySelector("[data-status]");
+let W = 0, H = 0, dpr = 1, ox = 0, oy = 0, s = 1;
+function layout() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  const r = stage.getBoundingClientRect(), c = svg.getBoundingClientRect();
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  s = c.width / CAR.w; ox = c.left - r.left; oy = c.top - r.top;
+}
+
+const U0 = 95;                         // Anströmung in Ruhe, Wagen-Einheiten pro Sekunde
+const MAX_TRAIL = 96;
+const N_RAKE = 64;                     // Rauchrechen: feste Starthöhen
+let particles = [], smoke = [];
+let offset = 0, vCar = 0, wheelAngle = 0, launchT = null, hover = 0, hoverTarget = 0, born = performance.now();
+const tmp = { u: 0, v: 0, solid: false };
+
+const stageTopUnits = () => (0 - oy) / s;
+function spawn(p, anywhere) {
+  // Drei Viertel der Linien starten an festen Höhen im Band um den Wagen (Rauchrechen)
+  const top = stageTopUnits(), bottom = GROUND - 2, band = Math.max(top, -70);
+  p.rake = Math.random() < 0.75;
+  const yU = p.rake ? band + ((Math.floor(Math.random() * N_RAKE) + 0.5) / N_RAKE) * (bottom - band) + (Math.random() - 0.5) * 0.8
+                    : top + Math.random() * (bottom - top);
+  for (let k = 0; k < 20; k++) {
+    p.x = anywhere ? Math.random() * W : -2 - Math.random() * W * 0.25;
+    p.y = oy + yU * s;
+    if (!flowAt((p.x - ox - offset) / s, yU, tmp).solid) break;
+  }
+  p.hx = new Float32Array(MAX_TRAIL); p.hy = new Float32Array(MAX_TRAIL); p.hq = new Uint8Array(MAX_TRAIL);
+  p.hx.fill(p.x); p.hy.fill(p.y); p.hq.fill(4); p.head = 0; p.count = 1; p.slow = 0;
+  return p;
+}
+function resetParticles() {
+  const n = Math.round(Math.min(520, Math.max(220, W * H / 520)));
+  particles = Array.from({ length: n }, () => spawn({}, true));
+}
+
+// Geschwindigkeit der Luft in der Welt (px/s) und Farbstufe
+function sampleAir(px, py, uRel) {
+  const ux = (px - ox - offset) / s, uy = (py - oy) / s;
+  flowAt(ux, uy, tmp);
+  if (tmp.solid) return null;
+  wakeAt(ux, uy, tmp);
+  const q = Math.hypot(tmp.u, tmp.v);                 // relativ zur Anströmung
+  const step = q < 0.25 ? 0 : q < 0.5 ? 1 : q < 0.75 ? 2 : q < 0.92 ? 3 : q < 1.08 ? 4 : q < 1.25 ? 5 : q < 1.45 ? 6 : 7;
+  const vy = Math.max(-1.2, Math.min(1.2, tmp.v));       // keine senkrechten "Haare" bei voller Fahrt
+  return { vx: tmp.u * uRel * s - vCar, vy: vy * uRel * s, step, q };
+}
+
+function drawStatic() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 1;
+  const top = stageTopUnits();
+  for (let k = 0; k < 70; k++) {
+    let x = 0, y = oy + (top + (k + 0.5) / 70 * (GROUND - 2 - top)) * s;
+    for (let i = 0; i < 1600 && x < W; i++) {
+      const a = sampleAir(x, y, U0); if (!a) break;
+      const l = Math.hypot(a.vx, a.vy) || 1, nx = x + a.vx / l * 2, ny = y + a.vy / l * 2;
+      ctx.strokeStyle = STEPS[a.step]; ctx.globalAlpha = 0.28;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+      x = nx; y = ny;
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+
+// Fahrt: kurzer Schlupf, dann Beschleunigung nach links aus dem Bild
+const T_DRIVE = 1.3, T_GRIP = 0.16;
+function carPos(t) {
+  const dist = ox + CAR.w * s + 80;
+  const u = Math.max(0, (t - T_GRIP) / (T_DRIVE - T_GRIP));
+  return -dist * Math.pow(Math.min(u, 1.15), 2.6);
+}
+
+
+// ---------- Schriftzug aus dem Luftstrom ----------
+const smooth = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const FORM_DELAY = 0.85, GATHER = 1.1, HOLD = 1.2, DISSOLVE = 0.5, LOGO_TRAIL = 14;
+let logo = [], formT = null, finished = false, formBlend = 0, logoAlpha = 0;
+const logoPaths = [new Path2D(), new Path2D()];
+
+// Zielpunkte: Schriftzug unsichtbar zeichnen und gefüllte Pixel im 4-px-Raster abtasten
+function logoTargets() {
+  const c = document.createElement("canvas"); c.width = Math.ceil(W); c.height = Math.ceil(H);
+  const x = c.getContext("2d");
+  const parts = W < 480 ? ["F1"] : ["F1", "_Trax"];
+  const full = parts.join(""), font = (px) => `700 ${px}px "Source Serif 4", Georgia, serif`;
+  x.font = font(100);
+  const size = Math.min(H * 0.75, 100 * (W * (W < 480 ? 0.45 : 0.6)) / x.measureText(full).width);
+  x.font = font(size);
+  const total = x.measureText(full).width, x0 = (W - total) / 2, base = H - size * 0.26;
+  const w1 = x.measureText(parts[0]).width;
+  x.fillStyle = "#f00"; x.fillText(parts[0], x0, base);
+  if (parts[1]) { x.fillStyle = "#00f"; x.fillText(parts[1], x0 + w1, base); }
+  const d = x.getImageData(0, 0, c.width, c.height).data, pts = [];
+  for (let yy = 0; yy < c.height; yy += 4) for (let xx = 0; xx < c.width; xx += 4) {
+    const k = (yy * c.width + xx) * 4;
+    if (d[k + 3] > 128) pts.push({ x: xx + (Math.random() - 0.5) * 1.5, y: yy + (Math.random() - 0.5) * 1.5, f1: d[k] > d[k + 2] });
+  }
+  return pts;
+}
+
+// Fäden entstehen im Nachlauf hinter dem Wagen; nach x sortiert gepaart, damit sie sich nicht kreuzen
+function startFormation() {
+  formT = performance.now();
+  const targets = logoTargets().sort((a, b) => a.x - b.x);
+  const rear = Math.max(0, ox + offset + CAR.w * s);
+  // Gleichmäßig gestreut über den ganzen Nachlauf hinter dem Heck, dichter auf Wagenhöhe
+  const span = Math.max(160, W - rear);
+  const starts = targets.map(() => ({
+    x: Math.min(W - 4, rear + Math.random() * span),
+    y: oy + (GROUND * 0.55 + (Math.random() + Math.random() + Math.random() - 1.5) * GROUND * 0.35) * s,
+  })).sort((a, b) => a.x - b.x);
+  logo = targets.map((t, i) => {
+    const p = starts[i];
+    // Welle: rechte Buchstaben zuerst, der Schriftzug baut sich gegen die Fahrtrichtung auf
+    return { x: p.x, y: p.y, tx: t.x, ty: t.y, f1: t.f1, seed: Math.random() * 6.283, delay: 0.5 * (1 - t.x / W),
+             hx: new Float32Array(LOGO_TRAIL).fill(p.x), hy: new Float32Array(LOGO_TRAIL).fill(p.y), head: 0, count: 1 };
+  });
+  status.textContent = "Klicken zum Überspringen";
+}
+
+function updateLogo(now, dt, uRel) {
+  logoPaths[0] = new Path2D(); logoPaths[1] = new Path2D();
+  if (formT == null) { formBlend = 0; logoAlpha = 0; return; }
+  const ft = (now - formT) / 1000;
+  formBlend = ft < GATHER ? smooth(ft / GATHER)
+            : ft < GATHER + HOLD ? 1
+            : Math.max(0, 1 - smooth((ft - GATHER - HOLD) / DISSOLVE));
+  const appear = Math.min(1, ft / 0.35);
+  const vanish = ft < GATHER + HOLD ? 1 : Math.max(0, 1 - (ft - GATHER - HOLD) / (DISSOLVE + 0.7));
+  logoAlpha = appear * vanish;
+  if (!finished && ft > GATHER + HOLD + DISSOLVE * 0.5) finish();
+  for (const q of logo) {
+    // Luftstrom (inklusive Wirbel) gemischt mit einem Zug zum Zielpunkt, der leicht schwingt
+    const a = sampleAir(q.x, q.y, uRel);
+    const fx = a ? a.vx : 0, fy = a ? a.vy : 0;
+    // Im Stand flattern die Fäden waagerecht wie im Wind, so bleiben ihre Spuren sichtbar
+    const jx = Math.sin(ft * 9 + q.seed) * 3.5, jy = Math.cos(ft * 2.5 + q.seed * 1.3) * 0.8;
+    const sx = (q.tx + jx - q.x) * 6, sy = (q.ty + jy - q.y) * 6;
+    const b = ft < GATHER + HOLD ? smooth((ft - q.delay) / (GATHER - 0.5)) : formBlend;
+    q.x += (fx * (1 - b) + sx * b) * dt;
+    q.y += (fy * (1 - b) + sy * b) * dt;
+    q.head = (q.head + 1) % LOGO_TRAIL; q.hx[q.head] = q.x; q.hy[q.head] = q.y;
+    q.count = Math.min(LOGO_TRAIL, q.count + 1);
+    const path = logoPaths[q.f1 ? 0 : 1];
+    let i = q.head;
+    path.moveTo(q.hx[i], q.hy[i]);
+    for (let k = 1; k < q.count; k++) { i = (i - 1 + LOGO_TRAIL) % LOGO_TRAIL; path.lineTo(q.hx[i], q.hy[i]); }
+  }
+  if (logoAlpha <= 0 && finished) { logo = []; formT = null; }
+}
+
+function drawLogo() {
+  if (logoAlpha <= 0) return;
+  ctx.globalCompositeOperation = "lighter";
+  // Leichtes Leuchten: breiter, sehr blasser Durchgang unter den eigentlichen Fäden
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = STEPS[5]; ctx.globalAlpha = 0.1 * logoAlpha; ctx.stroke(logoPaths[0]);
+  ctx.strokeStyle = STEPS[4]; ctx.globalAlpha = 0.07 * logoAlpha; ctx.stroke(logoPaths[1]);
+  ctx.lineWidth = 1.4;
+  // „F1“ heller (Bernstein), „_Trax“ ruhiger (Papierweiß)
+  ctx.strokeStyle = STEPS[5]; ctx.globalAlpha = 0.85 * logoAlpha; ctx.stroke(logoPaths[0]);
+  ctx.strokeStyle = STEPS[4]; ctx.globalAlpha = 0.62 * logoAlpha; ctx.stroke(logoPaths[1]);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+
+const paths = Array.from({ length: 16 }, () => new Path2D());
+let last = performance.now(), running = true;
+function frame(now) {
+  if (!running) return;
+  const dt = Math.min(0.04, (now - last) / 1000); last = now;
+  const t = (now - born) / 1000;
+  hover += (hoverTarget - hover) * Math.min(1, dt * 6);
+
+  let slip = 0;
+  if (launchT != null) {
+    const lt = (now - launchT) / 1000, next = carPos(lt);
+    vCar = (offset - next) / Math.max(dt, 1e-3); offset = next;
+    slip = 46 * Math.exp(-lt / 0.22);
+    drive.setAttribute("transform", `translate(${(offset / s).toFixed(2)},0)`);
+    const squat = Math.min(1, slip / 30) * 0.7;
+    bodyG.setAttribute("transform", `rotate(${(-squat).toFixed(3)} ${CAR.wheels[1][0]} ${GROUND})`);
+    if (formT == null && !finished && lt > FORM_DELAY) startFormation();
+    if (-offset > ox + CAR.w * s + 60) { launchT = null; vCar = 0; }
+  }
+  wheelAngle -= (vCar / (CAR.r * s) + slip) * dt * 180 / Math.PI;
+  for (const el of spinEls) el.setAttribute("transform", `rotate(${wheelAngle.toFixed(1)})`);
+  if (slip > 8) {
+    const [rx] = CAR.wheels[1];
+    for (let i = 0; i < 2; i++) smoke.push({
+      x: ox + offset + (rx + (Math.random() - 0.3) * 30) * s, y: oy + (GROUND - 4) * s,
+      vx: 30 + Math.random() * 60, vy: -10 - Math.random() * 25, life: 0, max: 0.5 + Math.random() * 0.4, r: 2 + Math.random() * 3,
+    });
+  }
+
+  const uRel = U0 * (1 + 0.35 * hover) + vCar / s;
+  const fast = Math.min(1, (vCar / s) / 900);
+  updateVortices(dt, uRel);
+  updateLogo(now, dt, uRel);
+
+  // Teilchen bewegen (RK2) und Spuren nach Farbstufe und Alter bündeln
+  for (let i = 0; i < 16; i++) paths[i] = new Path2D();
+  const trail = Math.round(70 + 26 * fast);
+  for (const p of particles) {
+    const a1 = sampleAir(p.x, p.y, uRel);
+    if (!a1) { spawn(p, false); continue; }
+    const mx = p.x + a1.vx * dt * 0.5, my = p.y + a1.vy * dt * 0.5;
+    const a2 = sampleAir(mx, my, uRel) || a1;
+    p.x += a2.vx * dt; p.y += a2.vy * dt;
+    p.head = (p.head + 1) % MAX_TRAIL; p.hx[p.head] = p.x; p.hy[p.head] = p.y; p.hq[p.head] = a2.step;
+    p.count = Math.min(MAX_TRAIL, p.count + 1);
+    p.slow = a2.q < 0.05 ? p.slow + dt : 0;
+    if (p.x > W + 20 || p.x < -W * 0.3 || p.y < -20 || p.y > H + 5 || p.slow > 1) { spawn(p, false); continue; }
+    const n = Math.min(trail, p.count);
+    let i = p.head;
+    for (let k = 1; k < n; k++) {
+      const j = (i - 1 + MAX_TRAIL) % MAX_TRAIL;
+      if (p.hx[i] > -2 || p.hx[j] > -2) {
+        const path = paths[p.hq[i] + (k > n / 2 ? 8 : 0)];
+        path.moveTo(p.hx[i], p.hy[i]); path.lineTo(p.hx[j], p.hy[j]);
+      }
+      i = j;
+    }
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineWidth = 1;
+  const fadeIn = Math.min(1, t / 1.2);
+  const baseA = (0.62 + 0.15 * fast) * fadeIn * (1 - 0.6 * formBlend);
+  for (let b = 0; b < 16; b++) {
+    ctx.strokeStyle = STEPS[b % 8];
+    ctx.globalAlpha = b < 8 ? baseA : baseA * 0.4;
+    ctx.stroke(paths[b]);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  drawLogo();
+
+  for (const m of smoke) {
+    m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.r += 9 * dt;
+    const al = 0.1 * (1 - m.life / m.max);
+    if (al > 0) { ctx.fillStyle = `rgba(155,151,141,${al.toFixed(3)})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.283); ctx.fill(); }
+  }
+  smoke = smoke.filter((m) => m.life < m.max);
+  requestAnimationFrame(frame);
+}
+
+function finish() { finished = true; status.textContent = "Hier würde die Seite zu /rennen wechseln"; }
+// Während Fahrt und Formation überspringt ein Klick auf die Bühne den Rest
+stage.addEventListener("click", (e) => {
+  if (finished || carBtn.contains(e.target)) return;
+  // Schon während der Fahrt oder der Formation: sofort weiter; ein laufender Schriftzug löst sich auf
+  if (formT != null) { finish(); formT = performance.now() - (GATHER + HOLD) * 1000; }
+  else if (launchT != null) finish();
+});
+carBtn.addEventListener("click", () => {
+  if (reduced) { status.textContent = "Reduzierte Bewegung: würde direkt zu /rennen wechseln"; return; }
+  if (launchT != null || offset < 0) return;
+  if (finished) return;
+  carBtn.classList.add("go"); hoverTarget = 0; launchT = performance.now();
+});
+carBtn.addEventListener("pointerenter", () => { hoverTarget = 1; });
+carBtn.addEventListener("pointerleave", () => { hoverTarget = 0; });
+carBtn.addEventListener("focus", () => { hoverTarget = 1; });
+carBtn.addEventListener("blur", () => { hoverTarget = 0; });
+document.querySelector("[data-reset]").addEventListener("click", () => {
+  launchT = null; offset = 0; vCar = 0; vortices = []; logo = []; formT = null; finished = false;
+  carBtn.classList.remove("go");
+  drive.removeAttribute("transform"); bodyG.removeAttribute("transform");
+  status.textContent = "Wagen anklicken zum Starten";
+});
+document.addEventListener("visibilitychange", () => {
+  running = !document.hidden;
+  if (running && !reduced) { last = performance.now(); requestAnimationFrame(frame); }
+});
+window.addEventListener("resize", () => { layout(); resetParticles(); if (reduced) drawStatic(); });
+
+layout();
+// Feld erst nach dem ersten Bild rechnen, damit Text und Wagen sofort sichtbar sind
+solveField().then(() => {
+  resetParticles();
+  if (reduced) drawStatic(); else { born = last = performance.now(); requestAnimationFrame(frame); }
+});
+</script></body></html>
