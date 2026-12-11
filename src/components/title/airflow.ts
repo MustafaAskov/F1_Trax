@@ -16,10 +16,13 @@ export type AirflowOptions = {
   drive: SVGGElement;
   body: SVGGElement;
   spins: SVGGElement[];
+  /** Drehbares Flügelblatt am Heckflügel (optional) */
+  wing?: SVGGElement | null;
   reducedMotion: boolean;
   /** Schriftfamilie für das F1 (CSS-Wert, z. B. aus --font-source-serif) */
   fontFamily: string;
-  onHint: (text: string) => void;
+  /** Optionaler Hinweistext während der Fahrt (z. B. „Klicken zum Überspringen“) */
+  onHint?: (text: string) => void;
   /** Formation fertig oder übersprungen: jetzt zur Zielseite wechseln */
   onDone: () => void;
 };
@@ -66,6 +69,10 @@ const SHED = [
 // Fahrt
 const T_DRIVE = 1.3;
 const T_GRIP = 0.16;
+
+// Heckflügel: Das obere Blatt dreht sich beim Losfahren um 180° (Prinzip „Macarena“-Flügel)
+export const WING_PIVOT = { x: 785, y: 43 };
+const WING_DELAY = 0.1, WING_TURN = 0.4;
 
 // Formation des F1
 const FORM_DELAY = 0.7, RELEASE = 0.5, CAPTURE = 0.9, EMIT_END = 1.1, LIVE = 2.4;
@@ -150,11 +157,16 @@ export function createAirflow(o: AirflowOptions): Airflow {
 
   // ---------- Wirbel im Nachlauf ----------
   let vortices: Vortex[] = [], shedDist = 0, shedSign = 1;
+  let wingOpen = 0; // 0 geschlossen, 1 offen
   function updateVortices(dt: number, uRel: number) {
     shedDist += uRel * dt;
     if (shedDist > 34) {
       shedDist = 0;
-      for (const src of SHED) vortices.push({ x: src.x, y: src.y + (Math.random() - 0.5) * 6, g: src.s * shedSign * 0.38, rc: 14, age: 0 });
+      for (const [k, src] of SHED.entries()) {
+        // Offener Heckflügel: weniger Widerstand, schwächere Wirbel an der Flügelkante
+        const strength = k === 0 ? 1 - 0.6 * wingOpen : 1;
+        vortices.push({ x: src.x, y: src.y + (Math.random() - 0.5) * 6, g: src.s * shedSign * 0.38 * strength, rc: 14, age: 0 });
+      }
       shedSign *= -1;
     }
     for (const v of vortices) {
@@ -218,7 +230,7 @@ export function createAirflow(o: AirflowOptions): Airflow {
     return p;
   }
   function resetParticles() {
-    const n = Math.round(Math.min(520, Math.max(220, (W * H) / 520)));
+    const n = Math.round(Math.min(800, Math.max(220, (W * H) / 520)));
     particles = Array.from({ length: n }, () => spawn(true));
   }
 
@@ -274,9 +286,10 @@ export function createAirflow(o: AirflowOptions): Airflow {
     const x = c.getContext("2d")!;
     const font = (px: number) => `700 ${px}px ${o.fontFamily}`;
     x.font = font(100);
-    const size = Math.min(gh * 1.05, (100 * (gw * 0.34)) / x.measureText("F1").width);
+    const size = Math.min(gh * 0.9, (100 * (gw * 0.34)) / x.measureText("F1").width);
     x.font = font(size);
-    x.fillText("F1", (gw - x.measureText("F1").width) / 2, gh - size * 0.08);
+    // Mittig auf der Bühne (Versalhöhe ≈ 0,7 · Schriftgröße), höchstens bis knapp über den unteren Rand
+    x.fillText("F1", (gw - x.measureText("F1").width) / 2, Math.min(gh - size * 0.08, gh / 2 + size * 0.35));
     const d = x.getImageData(0, 0, gw, gh).data, mask = new Uint8Array(n), pts: number[] = [];
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     for (let i = 0; i < n; i++) {
@@ -466,6 +479,8 @@ export function createAirflow(o: AirflowOptions): Airflow {
       o.drive.setAttribute("transform", `translate(${(offset / s).toFixed(2)},0)`);
       const squat = Math.min(1, slip / 30) * 0.7;
       o.body.setAttribute("transform", `rotate(${(-squat).toFixed(3)} ${WHEELS[1][0]} ${GROUND})`);
+      wingOpen = smooth((lt - WING_DELAY) / WING_TURN);
+      o.wing?.setAttribute("transform", `rotate(${(180 * wingOpen).toFixed(1)} ${WING_PIVOT.x} ${WING_PIVOT.y})`);
       if (formT == null && !finished && lt > FORM_DELAY) startFormation();
       if (-offset > ox + CAR_W * s + 60) { launchT = null; vCar = 0; }
     }
@@ -566,7 +581,7 @@ export function createAirflow(o: AirflowOptions): Airflow {
       if (o.reducedMotion || launchT != null || offset < 0 || finished) return;
       hoverTarget = 0;
       launchT = performance.now();
-      o.onHint("Klicken zum Überspringen");
+      o.onHint?.("Klicken zum Überspringen");
       // Falls das Strömungsfeld noch rechnet, läuft die Schleife noch nicht: dann sofort weiter
       if (!U) finish();
     },

@@ -22,16 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="de" className={`${serif.variable} ${sans.variable} antialiased`}>
-      <body className="min-h-screen">
-        <div className="mx-auto max-w-[1360px] px-10 pt-6 pb-8">
-          {children}
-          <footer className="mt-8 border-t border-ink pt-3 text-[12px] text-muted">
-            F1_Trax ist ein inoffizielles Hobbyprojekt und steht in keiner Verbindung zur Formel 1, zur FIA oder zu
-            einem Team. Daten: OpenF1 (openf1.org). Bremspunkte und Beschleunigung sind aus rund 3,7 Messungen pro
-            Sekunde berechnet.
-          </footer>
-        </div>
-      </body>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

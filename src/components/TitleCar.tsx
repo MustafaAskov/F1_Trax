@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { createAirflow, FLOW_STEPS, type Airflow } from "@/components/title/airflow";
+import { createAirflow, WING_PIVOT, type Airflow } from "@/components/title/airflow";
 import { CAR_PATHS, CAR_VIEWBOX, WHEEL_RADIUS, WHEELS } from "@/components/title/carPaths";
 
 type Props = { href: string; label: string };
@@ -46,8 +46,6 @@ function Wheel({ cx, cy, spinRef }: { cx: number; cy: number; spinRef: (el: SVGG
   );
 }
 
-const IDLE_HINT = "Wagen anklicken zum Starten";
-
 /**
  * Titelbühne: der Vektorwagen in einer stilisierten Luftströmung. Ein Klick lässt ihn losfahren, die Stromlinien
  * fließen danach in ein rotes „F1“, dann geht es zum Ziel. Ohne JavaScript oder mit reduzierter Bewegung ist der
@@ -60,15 +58,15 @@ export function TitleCar({ href, label }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const driveRef = useRef<SVGGElement>(null);
   const bodyRef = useRef<SVGGElement>(null);
+  const wingRef = useRef<SVGGElement>(null);
   const spinRefs = useRef<(SVGGElement | null)[]>([]);
   const engine = useRef<Airflow | null>(null);
   const launched = useRef(false);
-  const [hint, setHint] = useState(IDLE_HINT);
   const [isLaunched, setIsLaunched] = useState(false);
 
   useEffect(() => {
     const stage = stageRef.current, canvas = canvasRef.current, svg = svgRef.current;
-    const drive = driveRef.current, body = bodyRef.current;
+    const drive = driveRef.current, body = bodyRef.current, wing = wingRef.current;
     if (!stage || !canvas || !svg || !drive || !body) return;
     let navigated = false;
     // next/font vergibt einen eigenen Familiennamen; der steht in der CSS-Variable
@@ -76,9 +74,9 @@ export function TitleCar({ href, label }: Props) {
     const flow = createAirflow({
       stage, canvas, svg, drive, body,
       spins: spinRefs.current.filter((el): el is SVGGElement => el != null),
+      wing,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       fontFamily: serif || "Georgia, serif",
-      onHint: setHint,
       onDone: () => {
         if (navigated) return;
         navigated = true;
@@ -92,9 +90,9 @@ export function TitleCar({ href, label }: Props) {
       // Next.js hält die Seite beim Weiternavigieren vor; beim Zurückkehren muss der Wagen wieder stehen
       launched.current = false;
       setIsLaunched(false);
-      setHint(IDLE_HINT);
       drive.removeAttribute("transform");
       body.removeAttribute("transform");
+      wing?.removeAttribute("transform");
     };
   }, [href, router]);
 
@@ -119,24 +117,23 @@ export function TitleCar({ href, label }: Props) {
 
   const { width, height } = CAR_VIEWBOX;
   return (
-    <>
-      <div
-        ref={stageRef}
-        onClick={onStageClick}
-        className={`relative mt-2 border-b border-ink pt-[80px] ${isLaunched ? "cursor-pointer" : ""}`}
-      >
-        <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" />
-        <div className="relative ml-auto max-w-[960px]">
-          <Link
-            href={href}
-            onClick={onCarClick}
-            onPointerEnter={() => engine.current?.setHover(true)}
-            onPointerLeave={() => engine.current?.setHover(false)}
-            onFocus={() => engine.current?.setHover(true)}
-            onBlur={() => engine.current?.setHover(false)}
-            aria-label={label}
-            className={`title-car block w-full focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ink ${isLaunched ? "is-launched" : ""}`}
-          >
+    <div
+      ref={stageRef}
+      onClick={onStageClick}
+      className={`relative flex min-h-svh flex-1 flex-col justify-end pb-[16vh] ${isLaunched ? "cursor-pointer" : ""}`}
+    >
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" />
+      <div className="relative mx-auto w-[92%] max-w-[960px] border-b border-rule sm:w-[80%]">
+        <Link
+          href={href}
+          onClick={onCarClick}
+          onPointerEnter={() => engine.current?.setHover(true)}
+          onPointerLeave={() => engine.current?.setHover(false)}
+          onFocus={() => engine.current?.setHover(true)}
+          onBlur={() => engine.current?.setHover(false)}
+          aria-label={label}
+          className={`title-car block w-full focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ink ${isLaunched ? "is-launched" : ""}`}
+        >
             <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full overflow-visible" aria-hidden>
               <g ref={driveRef}>
                 <g className="title-shake">
@@ -147,6 +144,17 @@ export function TitleCar({ href, label }: Props) {
                     <path d={CAR_PATHS.red} fill={RED} fillRule="evenodd" />
                     {/* Feine helle Kontur, damit Carbon auf dem dunklen Grund nicht verschwindet */}
                     <path d={CAR_PATHS.body} fill="none" stroke="#5a5954" strokeWidth={1} strokeLinejoin="round" fillRule="evenodd" />
+                    {/* Drehbares Flügelblatt an der Oberkante der Endplatte (Prinzip „Macarena“-Flügel) */}
+                    <g ref={wingRef}>
+                      <path
+                        d="M748,51 C748,47 752,45 757,45 L818,34 C821,33.5 823,35 821,37 L760,53 C754,54.5 748,54 748,51 Z"
+                        fill={CARBON}
+                        stroke="#6a6963"
+                        strokeWidth={1}
+                        strokeLinejoin="round"
+                      />
+                      <circle cx={WING_PIVOT.x} cy={WING_PIVOT.y} r={2.6} fill={TITAN} />
+                    </g>
                     {WHEELS.map(([x, y], i) => (
                       <Wheel key={x} cx={x} cy={y} spinRef={(el) => { spinRefs.current[i] = el; }} />
                     ))}
@@ -155,25 +163,7 @@ export function TitleCar({ href, label }: Props) {
               </g>
             </svg>
           </Link>
-        </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[12px] text-muted">
-        <span className="flex flex-wrap items-center gap-1.5">
-          Luftgeschwindigkeit relativ zur Anströmung (stilisiert):
-          <span>gestaut</span>
-          {FLOW_STEPS.map((c) => (
-            <i key={c} className="inline-block h-1.5 w-4" style={{ background: c }} />
-          ))}
-          <span>schneller</span>
-          <span>· keine Simulation der echten Aerodynamik</span>
-        </span>
-        <span className="flex items-center gap-4 text-[13px]">
-          <span aria-live="polite">{hint}</span>
-          <Link href={href} className="font-semibold hover:text-ink">
-            Direkt zum Rennverzeichnis →
-          </Link>
-        </span>
-      </div>
-    </>
+    </div>
   );
 }
