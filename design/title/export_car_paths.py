@@ -14,17 +14,22 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "src/components/title/carPaths.ts"
 
 
-def main() -> None:
+def car_paths() -> tuple[int, int, dict[str, str]]:
+    """Breite, Höhe und die geglätteten Pfade der Karosserie (Vorlage B)."""
     img = np.array(Image.open(SRC).convert("RGBA"))
     h, w = img.shape[:2]
     m = masks(img)
-    paths = {
+    return w, h, {
         "body": to_path(m["body"], min_area=20, eps=1.0, blur=0.8),
         # Stärker geglättet als in der Vorlage, damit Spiegelungen keine Flecken bilden
         "titan": to_path(m["silver"], close=13, min_area=300, blur=2.2),
         "titanLight": to_path(m["light"], close=9, min_area=220, blur=2.2),
         "red": to_path(m["red"], close=5),
     }
+
+
+def main() -> None:
+    w, h, paths = car_paths()
     lines = [
         "// Automatisch erzeugt von design/title/export_car_paths.py, nicht von Hand bearbeiten.",
         "// Karosserie des Titelwagens, nachgezeichnet aus dem freigestellten Bild (Vorlage B).",
