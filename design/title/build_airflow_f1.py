@@ -19,7 +19,7 @@ F1_JS = r"""
 // ---------- Stromlinien fließen in „F1“ ----------
 const smooth = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const FORM_DELAY = 0.7, RELEASE = 0.5, CAPTURE = 0.9, EMIT_END = 1.1, LIVE = 2.4;
-const MAX_TARGETS = 1100, V_ATTRACT = 420, FLOW_TRAIL = 70, APPROACH_TRAIL = 28, GLYPH_TRAIL = 26;
+const MAX_TARGETS = 2200, V_ATTRACT = 420, FLOW_TRAIL = 70, APPROACH_TRAIL = 28, GLYPH_TRAIL = 26;
 // Farbcodes 0–7: Geschwindigkeitsstufen, 8: kurz vor dem Ziel, 9: F1, 10: F1 schneller
 const COLORS = [...STEPS, "#f2775f", "#e0261f", "#ff8f7f"];
 let formT = null, finished = false, glyph = null, targets = [], emitBudget = 0, emitted = 0, glyphDoneT = null, totalTargets = 0;
@@ -194,11 +194,11 @@ function drawFormation() {
   ctx.globalCompositeOperation = "lighter";
   // Rotes Leuchten unter dem F1
   ctx.lineWidth = 5;
-  ctx.strokeStyle = COLORS[9]; ctx.globalAlpha = 0.1; ctx.stroke(fpaths[9]); ctx.stroke(fpaths[10]);
+  ctx.strokeStyle = COLORS[9]; ctx.globalAlpha = 0.13; ctx.stroke(fpaths[9]); ctx.stroke(fpaths[10]);
   ctx.lineWidth = 1.4;
   for (let c = 0; c < COLORS.length; c++) {
     ctx.strokeStyle = COLORS[c];
-    ctx.globalAlpha = c >= 9 ? 0.85 : 0.38; ctx.stroke(fpaths[c]);
+    ctx.globalAlpha = c >= 9 ? 0.9 : 0.38; ctx.stroke(fpaths[c]);
     ctx.globalAlpha = 0.6 * (updateFormation.discardA ?? 1); ctx.stroke(fpaths[c + COLORS.length]);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";

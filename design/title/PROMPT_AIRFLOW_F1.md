@@ -21,7 +21,7 @@ nichts mehr zu sehen.
 
 **2. Trichter in die Buchstaben (ca. 1,0 s, mit Nachschub bis ca. 1,6 s)**
 - Form: „F1“ unsichtbar auf eine Offscreen-Canvas setzen (ca. ein Drittel der Bühnenbreite, mittig), im 2-px-Raster
-  abtasten. Daraus gleichmäßig verteilte Zielpunkte ziehen (ca. 1.300).
+  abtasten. Daraus gleichmäßig verteilte Zielpunkte ziehen (ca. 2.200, damit das F1 dicht und kräftig wirkt).
 - **Dieselben Teilchen weiterverwenden**, die schon als Stromlinien zu sehen sind, mit ihren Spuren. So geht jede
   Linie ohne Bruch in den Buchstaben über.
   - Teilchen links vom rechten Rand des F1 bekommen einen Zielpunkt. Die Zuordnung erfolgt nach Höhe: Teilchen nach y
