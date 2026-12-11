@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Masthead } from "@/components/Masthead";
 import { TitleCar } from "@/components/TitleCar";
 import { getIndex } from "@/lib/data";
@@ -27,17 +25,7 @@ export default async function TitlePage() {
         </div>
       </section>
 
-      <section className="-mt-4 border-b border-ink">
-        <div className="ml-auto max-w-[960px]">
-          <TitleCar href="/rennen" label="Formel-1-Wagen in Seitenansicht. Anklicken, um zum Rennverzeichnis zu fahren." />
-        </div>
-      </section>
-      <div className="mt-2 flex justify-between text-[13px] text-muted">
-        <span>Wagen anklicken zum Starten</span>
-        <Link href="/rennen" className="font-semibold hover:text-ink">
-          Direkt zum Rennverzeichnis →
-        </Link>
-      </div>
+      <TitleCar href="/rennen" label="Formel-1-Wagen in Seitenansicht. Anklicken, um zum Rennverzeichnis zu fahren." />
     </>
   );
 }

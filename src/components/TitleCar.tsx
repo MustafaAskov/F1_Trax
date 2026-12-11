@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type AnimationEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
+import { createAirflow, FLOW_STEPS, type Airflow } from "@/components/title/airflow";
 import { CAR_PATHS, CAR_VIEWBOX, WHEEL_RADIUS, WHEELS } from "@/components/title/carPaths";
 
 type Props = { href: string; label: string };
@@ -25,10 +26,10 @@ function arc(a0: number, a1: number, r = 46): string {
 }
 const STRIPES = `${arc(125, 235)} ${arc(-55, 55)}`;
 
-function Wheel({ cx, cy }: { cx: number; cy: number }) {
+function Wheel({ cx, cy, spinRef }: { cx: number; cy: number; spinRef: (el: SVGGElement | null) => void }) {
   return (
     <g transform={`translate(${cx},${cy})`}>
-      <g className="title-spin">
+      <g ref={spinRef}>
         <circle r={WHEEL_RADIUS} fill="#151517" />
         <circle r={WHEEL_RADIUS - 1} fill="none" stroke="#2a2a2d" strokeWidth={2} />
         {/* Rote Flankenstreifen wie bei weichen Reifen, ohne Schrift */}
@@ -45,55 +46,134 @@ function Wheel({ cx, cy }: { cx: number; cy: number }) {
   );
 }
 
+const IDLE_HINT = "Wagen anklicken zum Starten";
+
 /**
- * Der Titelwagen als Vektorgrafik. Er steht still und schaut nach links; ein Klick lässt die Räder
- * hochdrehen und den Wagen links aus dem Bild fahren, danach geht es zum Ziel.
- * Ohne JavaScript oder mit reduzierter Bewegung ist es ein normaler Link.
+ * Titelbühne: der Vektorwagen in einer stilisierten Luftströmung. Ein Klick lässt ihn losfahren, die Stromlinien
+ * fließen danach in ein rotes „F1“, dann geht es zum Ziel. Ohne JavaScript oder mit reduzierter Bewegung ist der
+ * Wagen ein normaler Link.
  */
 export function TitleCar({ href, label }: Props) {
   const router = useRouter();
-  const [launched, setLaunched] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const driveRef = useRef<SVGGElement>(null);
+  const bodyRef = useRef<SVGGElement>(null);
+  const spinRefs = useRef<(SVGGElement | null)[]>([]);
+  const engine = useRef<Airflow | null>(null);
+  const launched = useRef(false);
+  const [hint, setHint] = useState(IDLE_HINT);
+  const [isLaunched, setIsLaunched] = useState(false);
 
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+  useEffect(() => {
+    const stage = stageRef.current, canvas = canvasRef.current, svg = svgRef.current;
+    const drive = driveRef.current, body = bodyRef.current;
+    if (!stage || !canvas || !svg || !drive || !body) return;
+    let navigated = false;
+    // next/font vergibt einen eigenen Familiennamen; der steht in der CSS-Variable
+    const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-source-serif").trim();
+    const flow = createAirflow({
+      stage, canvas, svg, drive, body,
+      spins: spinRefs.current.filter((el): el is SVGGElement => el != null),
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      fontFamily: serif || "Georgia, serif",
+      onHint: setHint,
+      onDone: () => {
+        if (navigated) return;
+        navigated = true;
+        router.push(href);
+      },
+    });
+    engine.current = flow;
+    return () => {
+      flow.destroy();
+      engine.current = null;
+      // Next.js hält die Seite beim Weiternavigieren vor; beim Zurückkehren muss der Wagen wieder stehen
+      launched.current = false;
+      setIsLaunched(false);
+      setHint(IDLE_HINT);
+      drive.removeAttribute("transform");
+      body.removeAttribute("transform");
+    };
+  }, [href, router]);
+
+  const onCarClick = (e: MouseEvent<HTMLAnchorElement>) => {
     // Neuer Tab, Strg-Klick usw. bleiben normales Link-Verhalten
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !engine.current) return;
     e.preventDefault();
-    setLaunched(true);
+    e.stopPropagation(); // sonst würde der Klick auf der Bühne sofort überspringen
+    if (launched.current) {
+      engine.current.skip();
+      return;
+    }
+    launched.current = true;
+    setIsLaunched(true);
+    engine.current.launch();
   };
-  const onDriveEnd = (e: AnimationEvent<SVGGElement>) => {
-    if (e.animationName === "title-drive") router.push(href);
+  // Während Fahrt und Formation wechselt ein Klick irgendwo auf die Bühne sofort
+  const onStageClick = () => {
+    if (launched.current) engine.current?.skip();
   };
 
   const { width, height } = CAR_VIEWBOX;
   return (
-    <Link
-      href={href}
-      onClick={onClick}
-      aria-label={label}
-      className={`title-car block w-full focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ink ${launched ? "is-launched" : ""}`}
-    >
-      <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full overflow-visible" aria-hidden>
-        {/* Fahrtwind hinter dem Wagen, nur beim Losfahren sichtbar */}
-        <g className="title-streaks">
-          {[40, 70, 100, 130, 160].map((y, i) => (
-            <line key={y} x1={560 + i * 20} y1={y} x2={860 + i * 20} y2={y} style={{ animationDelay: `${i * 40 + 200}ms` }} />
+    <>
+      <div
+        ref={stageRef}
+        onClick={onStageClick}
+        className={`relative mt-2 border-b border-ink pt-[80px] ${isLaunched ? "cursor-pointer" : ""}`}
+      >
+        <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 block h-full w-full" />
+        <div className="relative ml-auto max-w-[960px]">
+          <Link
+            href={href}
+            onClick={onCarClick}
+            onPointerEnter={() => engine.current?.setHover(true)}
+            onPointerLeave={() => engine.current?.setHover(false)}
+            onFocus={() => engine.current?.setHover(true)}
+            onBlur={() => engine.current?.setHover(false)}
+            aria-label={label}
+            className={`title-car block w-full focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ink ${isLaunched ? "is-launched" : ""}`}
+          >
+            <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full overflow-visible" aria-hidden>
+              <g ref={driveRef}>
+                <g className="title-shake">
+                  <g ref={bodyRef}>
+                    <path d={CAR_PATHS.body} fill={CARBON} fillRule="evenodd" />
+                    <path d={CAR_PATHS.titan} fill={TITAN} fillRule="evenodd" />
+                    <path d={CAR_PATHS.titanLight} fill={TITAN_LIGHT} fillRule="evenodd" />
+                    <path d={CAR_PATHS.red} fill={RED} fillRule="evenodd" />
+                    {/* Feine helle Kontur, damit Carbon auf dem dunklen Grund nicht verschwindet */}
+                    <path d={CAR_PATHS.body} fill="none" stroke="#5a5954" strokeWidth={1} strokeLinejoin="round" fillRule="evenodd" />
+                    {WHEELS.map(([x, y], i) => (
+                      <Wheel key={x} cx={x} cy={y} spinRef={(el) => { spinRefs.current[i] = el; }} />
+                    ))}
+                  </g>
+                </g>
+              </g>
+            </svg>
+          </Link>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[12px] text-muted">
+        <span className="flex flex-wrap items-center gap-1.5">
+          Luftgeschwindigkeit relativ zur Anströmung (stilisiert):
+          <span>gestaut</span>
+          {FLOW_STEPS.map((c) => (
+            <i key={c} className="inline-block h-1.5 w-4" style={{ background: c }} />
           ))}
-        </g>
-        <g className="title-drive" onAnimationEnd={onDriveEnd}>
-          <g className="title-body">
-            <path d={CAR_PATHS.body} fill={CARBON} fillRule="evenodd" />
-            <path d={CAR_PATHS.titan} fill={TITAN} fillRule="evenodd" />
-            <path d={CAR_PATHS.titanLight} fill={TITAN_LIGHT} fillRule="evenodd" />
-            <path d={CAR_PATHS.red} fill={RED} fillRule="evenodd" />
-            {/* Feine helle Kontur, damit Carbon auf dem dunklen Grund nicht verschwindet */}
-            <path d={CAR_PATHS.body} fill="none" stroke="#5a5954" strokeWidth={1} strokeLinejoin="round" fillRule="evenodd" />
-            {WHEELS.map(([x, y]) => (
-              <Wheel key={x} cx={x} cy={y} />
-            ))}
-          </g>
-        </g>
-      </svg>
-    </Link>
+          <span>schneller</span>
+          <span>· keine Simulation der echten Aerodynamik</span>
+        </span>
+        <span className="flex items-center gap-4 text-[13px]">
+          <span aria-live="polite">{hint}</span>
+          <Link href={href} className="font-semibold hover:text-ink">
+            Direkt zum Rennverzeichnis →
+          </Link>
+        </span>
+      </div>
+    </>
   );
 }
