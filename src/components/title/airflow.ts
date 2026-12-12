@@ -1,6 +1,8 @@
-// Stilisierte Luftströmung der Titelseite (CFD-Look), siehe design/title/PROMPT_AIRFLOW_CFD.md und
-// PROMPT_AIRFLOW_F1.md. Läuft nur im Browser: Canvas 2D, ein Web Worker für das Strömungsfeld, eine
-// requestAnimationFrame-Schleife für Wagen, Räder, Strömung und die Formation des roten „F1“.
+// Luftströmung der Titelseite: eine echte, aber stark vereinfachte 2D-Strömungsrechnung (Lattice-Boltzmann, D2Q9,
+// mit Smagorinsky-Turbulenzmodell) um die Silhouette des Wagens, im Web Worker. Die Seite zeigt das Feld als
+// Stromlinien im CFD-Look; eine requestAnimationFrame-Schleife steuert Wagen, Räder, Flügel und die Formation des
+// roten „F1“ (siehe design/title/PROMPT_AIRFLOW_F1.md, build_airflow_lbm.py).
+// Grenzen: nur 2D (Seitenansicht), Reynoldszahl ca. 450 bis 700 statt ca. 27 Millionen, feste Räder.
 // Keine Aerodynamiksimulation des echten Wagens.
 
 import { CAR_PATHS, CAR_VIEWBOX, WHEEL_RADIUS, WHEELS } from "./carPaths";
@@ -35,7 +37,6 @@ export type Airflow = {
 };
 
 type Sample = { u: number; v: number; solid: boolean };
-type Vortex = { x: number; y: number; g: number; rc: number; age: number };
 type Target = { x: number; y: number };
 type Particle = {
   x: number; y: number;
@@ -58,13 +59,14 @@ const GROUND = WHEELS[0][1] + R; // Fahrbahn in Wagen-Einheiten
 const U0 = 95; // Anströmung in Ruhe, Wagen-Einheiten pro Sekunde
 const MAX_TRAIL = 96;
 const N_RAKE = 64; // Rauchrechen: feste Starthöhen
-const F = { x0: -460, y0: -170, x1: CAR_W + 460, y1: GROUND, cell: 4, gw: 0, gh: 0 };
-F.gw = Math.ceil((F.x1 - F.x0) / F.cell) + 1;
-F.gh = Math.ceil((F.y1 - F.y0) / F.cell) + 1;
-const SHED = [
-  { x: CAR_W - 8, y: 30, s: 1 }, // Heckflügel
-  { x: CAR_W + 2, y: GROUND - 26, s: -1 }, // Diffusor
-];
+
+// Rechengitter der Strömung: der Wagen ist CAR_LEN Zellen lang, die Fahrbahn ist die unterste Zeile
+const GW = 320, GH = 120, NCELL = GW * GH, CAR_LEN = 170, CAR_X0 = 50;
+const GSCALE = CAR_LEN / CAR_W; // Zellen pro Wagen-Einheit
+const CAR_Y0 = GH - 1 - GROUND * GSCALE;
+const TAU = 0.6;
+// Anströmung im Gitter (klein für die Stabilität); beim Losfahren steigt sie, die Strömung wird unruhiger
+const LU_IDLE = 0.09, LU_LAUNCH = 0.135;
 
 // Fahrt
 const T_DRIVE = 1.3;
@@ -82,30 +84,125 @@ const COLORS = [...FLOW_STEPS, "#f2775f", "#e0261f", "#ff8f7f"];
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-// Die Laplace-Gleichung für die Potentialströmung läuft in einem Web Worker, damit die Seite nicht stockt
-const SOLVER = `onmessage = (e) => {
-  const { W, H, cell, solid } = e.data, n = W * H, S = solid;
-  const phi = new Float32Array(n);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) phi[j * W + i] = i * cell;
-  const w = 1.85;
-  for (let it = 0; it < 260; it++) for (let j = 0; j < H; j++) for (let i = 1; i < W - 1; i++) {
-    const k = j * W + i; if (S[k]) continue;
-    const p = phi[k];
-    const l = S[k - 1] ? p : phi[k - 1], r = S[k + 1] ? p : phi[k + 1];
-    const u = j === 0 || S[k - W] ? p : phi[k - W], d = j === H - 1 || S[k + W] ? p : phi[k + W];
-    phi[k] = p + w * ((l + r + u + d) / 4 - p);
+// Rechenkern der Strömung (Lattice-Boltzmann, D2Q9) als Web Worker; übernommen aus design/title/build_airflow_lbm.py
+const SOLVER = `
+// Lattice-Boltzmann-Rechenkern (D2Q9) im Web Worker, damit die Darstellung flüssig bleibt
+let GW, GH, N, TAU, U0, solid, f, f2, ux, uy, rho, DEST;
+const EX = [0, 1, 0, -1, 0, 1, -1, -1, 1], EY = [0, 0, 1, 0, -1, 1, 1, -1, -1];
+const WT = [4/9, 1/9, 1/9, 1/9, 1/9, 1/36, 1/36, 1/36, 1/36];
+const OPP = [0, 3, 4, 1, 2, 7, 8, 5, 6];
+function equilibrium(out, k, r, u, v) {
+  const uu = 1.5 * (u * u + v * v);
+  for (let i = 0; i < 9; i++) {
+    const eu = 3 * (EX[i] * u + EY[i] * v);
+    out[i * N + k] = WT[i] * r * (1 + eu + 0.5 * eu * eu - uu);
   }
-  const U = new Float32Array(n), V = new Float32Array(n);
-  for (let j = 0; j < H; j++) for (let i = 1; i < W - 1; i++) {
-    const k = j * W + i; if (S[k]) continue;
-    const p = phi[k];
-    const l = S[k - 1] ? p : phi[k - 1], r = S[k + 1] ? p : phi[k + 1];
-    const u = j === 0 || S[k - W] ? p : phi[k - W], d = j === H - 1 || S[k + W] ? p : phi[k + W];
-    U[k] = (r - l) / (2 * cell); V[k] = (d - u) / (2 * cell);
+}
+function init() {
+  for (let k = 0; k < N; k++) { equilibrium(f, k, 1, solid[k] ? 0 : U0, 0); equilibrium(f2, k, 1, solid[k] ? 0 : U0, 0); ux[k] = solid[k] ? 0 : U0; uy[k] = 0; rho[k] = 1; }
+}
+
+// Zielzelle je Zelle und Richtung, einmal vorab: Strömen zum Nachbarn, Rückprall an der Karosserie,
+// reibungsfreie Spiegelung am oberen Rand; -1 = verlässt das Gitter (Einlass, Auslass, Fahrbahn)
+function buildDest() {
+  DEST = new Int32Array(9 * N).fill(-1);
+for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+  const k = y * GW + x;
+  if (solid[k]) continue;
+  for (let i = 0; i < 9; i++) {
+    const nx = x + EX[i], ny = y + EY[i];
+    if (nx < 0 || nx >= GW || ny >= GH) continue;
+    if (ny < 0) { DEST[i * N + k] = (i === 4 ? 2 : i === 7 ? 6 : 5) * N + k; continue; }
+    const nk = ny * GW + nx;
+    DEST[i * N + k] = solid[nk] ? OPP[i] * N + k : i * N + nk;
   }
-  for (let j = 0; j < H; j++) { U[j * W] = U[j * W + 1]; U[j * W + W - 1] = U[j * W + W - 2]; }
-  postMessage({ U, V }, [U.buffer, V.buffer]);
-};`;
+}
+
+}
+
+// Ein Zeitschritt: Kollision (BGK mit Smagorinsky-Turbulenzmodell) und Strömen
+const CS2 = 0.12 * 0.12, W0 = 4 / 9, W1 = 1 / 9, W5 = 1 / 36;
+function step() {
+  // Alles Benötigte lokal halten: Zugriffe auf äußere Variablen bremsen die heiße Schleife stark
+  const F = f, F2 = f2, D = DEST, S = solid, RX = ux, RY = uy, RR = rho, n = N, gw = GW, gh1 = GH - 1, u0 = U0, T = TAU;
+  let x = -1, y = 0;
+  for (let k = 0; k < n; k++) {
+    if (++x === gw) { x = 0; y++; }
+    if (S[k]) continue;
+    const f0 = F[k], f1 = F[n + k], fb = F[2 * n + k], f3 = F[3 * n + k], f4 = F[4 * n + k];
+    const f5 = F[5 * n + k], f6 = F[6 * n + k], f7 = F[7 * n + k], f8 = F[8 * n + k];
+    let r = f0 + f1 + fb + f3 + f4 + f5 + f6 + f7 + f8;
+    let u = (f1 - f3 + f5 - f6 - f7 + f8) / r, v = (fb - f4 + f5 + f6 - f7 - f8) / r;
+    const edge = x === 0 || y === gh1; // Einlass links, Fahrbahn unten (rollendes Band)
+    if (edge) { u = u0; v = 0; r = 1; }
+    RR[k] = r; RX[k] = u; RY[k] = v;
+    // Gleichgewicht ausgeschrieben (D2Q9)
+    const uu = 1.5 * (u * u + v * v), a = 3 * u, b = 3 * v, c = 3 * (u + v), d = 3 * (v - u);
+    const e0 = W0 * r * (1 - uu);
+    const e1 = W1 * r * (1 + a + 0.5 * a * a - uu), e3 = W1 * r * (1 - a + 0.5 * a * a - uu);
+    const e2 = W1 * r * (1 + b + 0.5 * b * b - uu), e4 = W1 * r * (1 - b + 0.5 * b * b - uu);
+    const e5 = W5 * r * (1 + c + 0.5 * c * c - uu), e7 = W5 * r * (1 - c + 0.5 * c * c - uu);
+    const e6 = W5 * r * (1 + d + 0.5 * d * d - uu), e8 = W5 * r * (1 - d + 0.5 * d * d - uu);
+    let p0, p1, p2, p3, p4, p5, p6, p7, p8;
+    if (edge) { p0 = e0; p1 = e1; p2 = e2; p3 = e3; p4 = e4; p5 = e5; p6 = e6; p7 = e7; p8 = e8; }
+    else {
+      const n1 = f1 - e1, n2 = fb - e2, n3 = f3 - e3, n4 = f4 - e4, n5 = f5 - e5, n6 = f6 - e6, n7 = f7 - e7, n8 = f8 - e8;
+      // Smagorinsky: lokale Scherung erhöht die Viskosität, das hält die Rechnung bei höherer Anströmung stabil
+      const pxx = n1 + n3 + n5 + n6 + n7 + n8, pyy = n2 + n4 + n5 + n6 + n7 + n8, pxy = n5 - n6 + n7 - n8;
+      const q = Math.sqrt(pxx * pxx + pyy * pyy + 2 * pxy * pxy);
+      const om = 2 / (T + Math.sqrt(T * T + 18 * CS2 * q / r));
+      p0 = f0 - om * (f0 - e0); p1 = f1 - om * n1; p2 = fb - om * n2; p3 = f3 - om * n3; p4 = f4 - om * n4;
+      p5 = f5 - om * n5; p6 = f6 - om * n6; p7 = f7 - om * n7; p8 = f8 - om * n8;
+    }
+    let t;
+    t = D[k]; if (t >= 0) F2[t] = p0;
+    t = D[n + k]; if (t >= 0) F2[t] = p1;
+    t = D[2 * n + k]; if (t >= 0) F2[t] = p2;
+    t = D[3 * n + k]; if (t >= 0) F2[t] = p3;
+    t = D[4 * n + k]; if (t >= 0) F2[t] = p4;
+    t = D[5 * n + k]; if (t >= 0) F2[t] = p5;
+    t = D[6 * n + k]; if (t >= 0) F2[t] = p6;
+    t = D[7 * n + k]; if (t >= 0) F2[t] = p7;
+    t = D[8 * n + k]; if (t >= 0) F2[t] = p8;
+  }
+  // Auslass rechts: Spalte davor übernehmen; Einlass: fehlende Zuflüsse mit Gleichgewicht der Anströmung
+  for (let y = 0; y < GH; y++) {
+    const k = y * GW + GW - 1, kp = k - 1, k0 = y * GW;
+    for (let i = 0; i < 9; i++) f2[i * N + k] = f2[i * N + kp];
+    if (!solid[k0]) equilibrium(f2, k0, 1, U0, 0);
+  }
+  const t = f; f = f2; f2 = t;
+}
+
+
+let resets = 0, paused = false, warm = 0, timer = 0;
+// Rechnet in Stücken von höchstens 12 ms und lässt dazwischen Luft, damit der Rechner nicht dauerhaft voll läuft
+function loop() {
+  timer = 0;
+  if (paused) return;
+  const t0 = performance.now();
+  let n = 0;
+  do { step(); n++; } while (performance.now() - t0 < 12);
+  // Wächter: sollte die Rechnung auseinanderlaufen, neu aufsetzen statt NaN zu liefern
+  if (!Number.isFinite(ux[(GH >> 1) * GW + GW - 2]) || !Number.isFinite(rho[(GH >> 2) * GW + GW - 20])) { init(); resets++; }
+  warm += n;
+  const a = ux.slice(), b = uy.slice();
+  postMessage({ ux: a, uy: b, steps: n, warm }, [a.buffer, b.buffer]);
+  timer = setTimeout(loop, 4);
+}
+onmessage = (e) => {
+  const m = e.data;
+  if (m.type === "init") {
+    ({ GW, GH, TAU, U0 } = m); N = GW * GH; solid = m.solid;
+    f = new Float32Array(9 * N); f2 = new Float32Array(9 * N);
+    ux = new Float32Array(N); uy = new Float32Array(N); rho = new Float32Array(N);
+    buildDest(); init();
+    loop();
+  } else if (m.type === "u0") U0 = m.value;
+  else if (m.type === "pause") { paused = true; if (timer) { clearTimeout(timer); timer = 0; } }
+  else if (m.type === "resume") { if (paused) { paused = false; if (!timer) loop(); } }
+};
+`;
 
 export function createAirflow(o: AirflowOptions): Airflow {
   const ctx = o.canvas.getContext("2d")!;
@@ -113,84 +210,48 @@ export function createAirflow(o: AirflowOptions): Airflow {
   let rafId = 0;
   let worker: Worker | null = null;
 
-  // ---------- Strömungsfeld ----------
-  let U: Float32Array | null = null, V: Float32Array | null = null, SOLID: Uint8Array | null = null;
+  // ---------- Strömungsfeld (laufend vom Worker) ----------
+  const solid = new Uint8Array(NCELL);
+  const LUX = new Float32Array(NCELL).fill(LU_IDLE), LUY = new Float32Array(NCELL);
+  let latticeU = LU_IDLE, fieldSteps = 0, sentU = LU_IDLE;
 
-  function solveField(): Promise<void> {
-    return new Promise((resolve) => {
-      const W = F.gw, H = F.gh, n = W * H;
-      const c = document.createElement("canvas");
-      c.width = W; c.height = H;
-      const x = c.getContext("2d")!;
-      x.setTransform(1 / F.cell, 0, 0, 1 / F.cell, -F.x0 / F.cell, -F.y0 / F.cell);
-      x.fill(new Path2D(CAR_PATHS.body));
-      for (const [cx, cy] of WHEELS) { x.beginPath(); x.arc(cx, cy, R, 0, 2 * Math.PI); x.fill(); }
-      const a = x.getImageData(0, 0, W, H).data;
-      const solid = new Uint8Array(n);
-      for (let i = 0; i < n; i++) solid[i] = a[i * 4 + 3] > 60 ? 1 : 0;
-      SOLID = solid;
-      const url = URL.createObjectURL(new Blob([SOLVER], { type: "text/javascript" }));
-      worker = new Worker(url);
-      worker.onmessage = (e: MessageEvent<{ U: Float32Array; V: Float32Array }>) => {
-        U = e.data.U; V = e.data.V;
-        worker?.terminate(); worker = null; URL.revokeObjectURL(url);
-        resolve();
-      };
-      worker.postMessage({ W, H, cell: F.cell, solid: solid.slice() });
-    });
+  function startSolver(onReady: () => void) {
+    // Karosserie und Räder aufs Gitter rastern
+    const c = document.createElement("canvas");
+    c.width = GW; c.height = GH;
+    const x = c.getContext("2d")!;
+    x.setTransform(GSCALE, 0, 0, GSCALE, CAR_X0, CAR_Y0);
+    x.fill(new Path2D(CAR_PATHS.body));
+    for (const [cx, cy] of WHEELS) { x.beginPath(); x.arc(cx, cy, R, 0, 2 * Math.PI); x.fill(); }
+    const a = x.getImageData(0, 0, GW, GH).data;
+    for (let i = 0; i < NCELL; i++) solid[i] = a[i * 4 + 3] > 100 ? 1 : 0;
+    const url = URL.createObjectURL(new Blob([SOLVER], { type: "text/javascript" }));
+    worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    let ready = false;
+    worker.onmessage = (e: MessageEvent<{ ux: Float32Array; uy: Float32Array; warm: number }>) => {
+      LUX.set(e.data.ux); LUY.set(e.data.uy); fieldSteps = e.data.warm;
+      // Erst wenn die Luft einmal am Wagen vorbeigeströmt ist, gilt das Feld als ausgebildet
+      if (!ready && fieldSteps > CAR_LEN / LU_IDLE) { ready = true; onReady(); }
+    };
+    worker.postMessage({ type: "init", GW, GH, TAU, U0: LU_IDLE, solid: solid.slice() });
   }
+  function stopSolver() { worker?.terminate(); worker = null; }
 
-  /** Geschwindigkeit relativ zur Anströmung (= 1) im Wagen-Koordinatensystem, bilinear */
+  /** Geschwindigkeit relativ zur Anströmung (= 1) im Wagen-Koordinatensystem, bilinear aus dem Gitter */
   function flowAt(ux: number, uy: number, out: Sample): Sample {
-    const gx = (ux - F.x0) / F.cell, gy = (uy - F.y0) / F.cell;
-    if (!U || !V || !SOLID || gx < 0 || gx >= F.gw - 1 || gy < 0 || gy >= F.gh - 1) {
-      out.u = 1; out.v = 0; out.solid = gy >= F.gh - 1; return out;
-    }
-    const i = gx | 0, j = gy | 0, fx = gx - i, fy = gy - j, k = j * F.gw + i;
-    if (SOLID[k] && SOLID[k + 1] && SOLID[k + F.gw] && SOLID[k + F.gw + 1]) { out.solid = true; return out; }
+    const gx = CAR_X0 + ux * GSCALE, gy = CAR_Y0 + uy * GSCALE;
+    if (gy >= GH - 1) { out.u = 1; out.v = 0; out.solid = true; return out; } // Fahrbahn
+    if (gx < 0 || gx >= GW - 1 || gy < 0) { out.u = 1; out.v = 0; out.solid = false; return out; }
+    const i = gx | 0, j = gy | 0, fx = gx - i, fy = gy - j, k = j * GW + i;
+    if (solid[k] && solid[k + 1] && solid[k + GW] && solid[k + GW + 1]) { out.solid = true; return out; }
     out.solid = false;
-    const b = (A: Float32Array) =>
-      (A[k] * (1 - fx) + A[k + 1] * fx) * (1 - fy) + (A[k + F.gw] * (1 - fx) + A[k + F.gw + 1] * fx) * fy;
-    out.u = b(U); out.v = b(V);
+    const b = (A: Float32Array) => (A[k] * (1 - fx) + A[k + 1] * fx) * (1 - fy) + (A[k + GW] * (1 - fx) + A[k + GW + 1] * fx) * fy;
+    out.u = b(LUX) / latticeU; out.v = b(LUY) / latticeU;
     return out;
   }
 
-  // ---------- Wirbel im Nachlauf ----------
-  let vortices: Vortex[] = [], shedDist = 0, shedSign = 1;
   let wingOpen = 0; // 0 geschlossen, 1 offen
-  function updateVortices(dt: number, uRel: number) {
-    shedDist += uRel * dt;
-    if (shedDist > 34) {
-      shedDist = 0;
-      for (const [k, src] of SHED.entries()) {
-        // Offener Heckflügel: weniger Widerstand, schwächere Wirbel an der Flügelkante
-        const strength = k === 0 ? 1 - 0.6 * wingOpen : 1;
-        vortices.push({ x: src.x, y: src.y + (Math.random() - 0.5) * 6, g: src.s * shedSign * 0.38 * strength, rc: 14, age: 0 });
-      }
-      shedSign *= -1;
-    }
-    for (const v of vortices) {
-      v.age += dt; v.x += 0.75 * uRel * dt; v.y += Math.sin(v.age * 3 + v.x * 0.02) * 6 * dt;
-      v.rc = 14 + v.age * 10; v.g *= Math.exp(-dt * 0.35);
-    }
-    vortices = vortices.filter((v) => v.x < F.x1 + 200 && Math.abs(v.g) > 0.02);
-  }
-  /** Zusätzliche Geschwindigkeit durch Wirbel und Nachlauf, relativ zur Anströmung */
-  function wakeAt(ux: number, uy: number, out: Sample) {
-    let du = 0, dv = 0;
-    const behind = ux - (CAR_W - 30);
-    if (behind > -60) {
-      for (const v of vortices) {
-        const dx = ux - v.x, dy = uy - v.y, r2 = dx * dx + dy * dy + v.rc * v.rc;
-        if (r2 > 25000) continue;
-        const k = (v.g * v.rc) / r2;
-        du += -dy * k; dv += dx * k;
-      }
-      // Geschwindigkeitsdefizit hinter dem Heck, nach hinten abklingend
-      if (behind > 0) du -= 0.45 * Math.exp(-behind / 380) * Math.exp(-(((uy - 110) / 70) ** 2));
-    }
-    out.u += du; out.v += dv;
-  }
 
   // ---------- Bühne ----------
   let W = 0, H = 0, ox = 0, oy = 0, s = 1;
@@ -239,7 +300,6 @@ export function createAirflow(o: AirflowOptions): Airflow {
     const ux = (px - ox - offset) / s, uy = (py - oy) / s;
     flowAt(ux, uy, tmp);
     if (tmp.solid) return null;
-    wakeAt(ux, uy, tmp);
     const q = Math.hypot(tmp.u, tmp.v);
     const step = q < 0.25 ? 0 : q < 0.5 ? 1 : q < 0.75 ? 2 : q < 0.92 ? 3 : q < 1.08 ? 4 : q < 1.25 ? 5 : q < 1.45 ? 6 : 7;
     const vy = Math.max(-1.2, Math.min(1.2, tmp.v)); // keine senkrechten „Haare“ bei voller Fahrt
@@ -495,7 +555,10 @@ export function createAirflow(o: AirflowOptions): Airflow {
 
     const uRel = U0 * (1 + 0.35 * hover) + vCar / s;
     const fast = Math.min(1, vCar / s / 900);
-    updateVortices(dt, uRel);
+    // Beim Losfahren steigt die Anströmung auch in der Rechnung; ab der Formation wird nicht mehr gerechnet
+    if (launchT != null && formT == null) latticeU = LU_IDLE + (LU_LAUNCH - LU_IDLE) * smooth((now - launchT) / 1000 / FORM_DELAY);
+    if (worker && Math.abs(latticeU - sentU) > 0.002) { worker.postMessage({ type: "u0", value: latticeU }); sentU = latticeU; }
+    if (worker && formT != null && (now - formT) / 1000 > RELEASE) stopSolver();
 
     // Stromlinien (RK2), Spuren nach Farbstufe und Alter gebündelt; während der Formation übernimmt updateFormation
     for (let i = 0; i < 16; i++) paths[i] = new Path2D();
@@ -559,6 +622,8 @@ export function createAirflow(o: AirflowOptions): Airflow {
     if (o.reducedMotion) drawStatic();
   };
   const onVisibility = () => {
+    // Im Hintergrund-Tab pausiert auch die Strömungsrechnung
+    worker?.postMessage({ type: document.hidden ? "pause" : "resume" });
     if (!document.hidden && !o.reducedMotion && !destroyed) {
       cancelAnimationFrame(rafId);
       last = performance.now();
@@ -569,12 +634,16 @@ export function createAirflow(o: AirflowOptions): Airflow {
   document.addEventListener("visibilitychange", onVisibility);
 
   layout();
-  solveField().then(() => {
-    if (destroyed) return;
-    resetParticles();
-    if (o.reducedMotion) drawStatic();
-    else { born = last = performance.now(); rafId = requestAnimationFrame(frame); }
+  resetParticles();
+  // Die Strömung startet sofort und bildet sich in den ersten Sekunden aus (wie ein Windkanal, der anläuft).
+  // Bei reduzierter Bewegung wird gewartet, bis das Feld ausgebildet ist, dann einmal gezeichnet und die Rechnung beendet.
+  startSolver(() => {
+    if (destroyed || !o.reducedMotion) return;
+    drawStatic();
+    stopSolver();
   });
+  if (o.reducedMotion) drawStatic(); // sofort ruhige Linien, ersetzt, sobald das Feld ausgebildet ist
+  else { born = last = performance.now(); rafId = requestAnimationFrame(frame); }
 
   return {
     launch() {
@@ -582,8 +651,6 @@ export function createAirflow(o: AirflowOptions): Airflow {
       hoverTarget = 0;
       launchT = performance.now();
       o.onHint?.("Klicken zum Überspringen");
-      // Falls das Strömungsfeld noch rechnet, läuft die Schleife noch nicht: dann sofort weiter
-      if (!U) finish();
     },
     skip() {
       if (launchT != null || formT != null) finish();
@@ -592,7 +659,7 @@ export function createAirflow(o: AirflowOptions): Airflow {
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
-      worker?.terminate();
+      stopSolver();
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
     },
