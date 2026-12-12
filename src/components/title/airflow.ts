@@ -74,6 +74,9 @@ const T_GRIP = 0.16;
 
 // Heckflügel: Das obere Blatt dreht sich beim Losfahren um 180° (Prinzip „Macarena“-Flügel)
 export const WING_PIVOT = { x: 785, y: 43 };
+/** Profil des drehbaren Flügelblatts in Wagen-Einheiten (Vorderkante links, Hinterkante höher) */
+export const WING_PATH = "M748,51 C748,47 752,45 757,45 L818,34 C821,33.5 823,35 821,37 L760,53 C754,54.5 748,54 748,51 Z";
+const WING_GRID_STEP = 15; // in so großen Winkelschritten wird das Gitter beim Drehen neu belegt
 const WING_DELAY = 0.1, WING_TURN = 0.4;
 
 // Formation des F1
@@ -199,6 +202,16 @@ onmessage = (e) => {
     buildDest(); init();
     loop();
   } else if (m.type === "u0") U0 = m.value;
+  else if (m.type === "solid") {
+    // Neue Form (gedrehtes Flügelblatt): frei gewordene Zellen mit ruhender Luft füllen, Richtungen neu verknüpfen
+    const next = m.solid;
+    for (let k = 0; k < N; k++) {
+      if (solid[k] && !next[k]) { equilibrium(f, k, 1, 0, 0); equilibrium(f2, k, 1, 0, 0); }
+      if (next[k]) { ux[k] = 0; uy[k] = 0; }
+    }
+    solid = next;
+    buildDest();
+  }
   else if (m.type === "pause") { paused = true; if (timer) { clearTimeout(timer); timer = 0; } }
   else if (m.type === "resume") { if (paused) { paused = false; if (!timer) loop(); } }
 };
@@ -215,16 +228,33 @@ export function createAirflow(o: AirflowOptions): Airflow {
   const LUX = new Float32Array(NCELL).fill(LU_IDLE), LUY = new Float32Array(NCELL);
   let latticeU = LU_IDLE, fieldSteps = 0, sentU = LU_IDLE;
 
-  function startSolver(onReady: () => void) {
-    // Karosserie und Räder aufs Gitter rastern
+  let gridWingAngle = 0;
+  /** Karosserie, Räder und Flügelblatt (um den Drehpunkt gedreht) aufs Gitter rastern */
+  function rasterize(wingAngle: number) {
     const c = document.createElement("canvas");
     c.width = GW; c.height = GH;
     const x = c.getContext("2d")!;
     x.setTransform(GSCALE, 0, 0, GSCALE, CAR_X0, CAR_Y0);
     x.fill(new Path2D(CAR_PATHS.body));
     for (const [cx, cy] of WHEELS) { x.beginPath(); x.arc(cx, cy, R, 0, 2 * Math.PI); x.fill(); }
+    x.translate(WING_PIVOT.x, WING_PIVOT.y);
+    x.rotate((wingAngle * Math.PI) / 180);
+    x.translate(-WING_PIVOT.x, -WING_PIVOT.y);
+    x.fill(new Path2D(WING_PATH));
     const a = x.getImageData(0, 0, GW, GH).data;
     for (let i = 0; i < NCELL; i++) solid[i] = a[i * 4 + 3] > 100 ? 1 : 0;
+    gridWingAngle = wingAngle;
+  }
+  /** Flügelwinkel ins Gitter übernehmen, sobald er sich um einen ganzen Schritt geändert hat */
+  function updateWingGrid(angle: number) {
+    const q = Math.round(angle / WING_GRID_STEP) * WING_GRID_STEP;
+    if (!worker || q === gridWingAngle) return;
+    rasterize(q);
+    worker.postMessage({ type: "solid", solid: solid.slice() });
+  }
+
+  function startSolver(onReady: () => void) {
+    rasterize(0);
     const url = URL.createObjectURL(new Blob([SOLVER], { type: "text/javascript" }));
     worker = new Worker(url);
     URL.revokeObjectURL(url);
@@ -541,6 +571,7 @@ export function createAirflow(o: AirflowOptions): Airflow {
       o.body.setAttribute("transform", `rotate(${(-squat).toFixed(3)} ${WHEELS[1][0]} ${GROUND})`);
       wingOpen = smooth((lt - WING_DELAY) / WING_TURN);
       o.wing?.setAttribute("transform", `rotate(${(180 * wingOpen).toFixed(1)} ${WING_PIVOT.x} ${WING_PIVOT.y})`);
+      updateWingGrid(180 * wingOpen); // das Flügelblatt dreht sich auch im Rechengitter
       if (formT == null && !finished && lt > FORM_DELAY) startFormation();
       if (-offset > ox + CAR_W * s + 60) { launchT = null; vCar = 0; }
     }

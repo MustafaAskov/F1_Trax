@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { createAirflow, WING_PIVOT, type Airflow } from "@/components/title/airflow";
+import { createAirflow, WING_PATH, WING_PIVOT, type Airflow } from "@/components/title/airflow";
 import { CAR_PATHS, CAR_VIEWBOX, WHEEL_RADIUS, WHEELS } from "@/components/title/carPaths";
 
 type Props = { href: string; label: string };
@@ -147,7 +147,7 @@ export function TitleCar({ href, label }: Props) {
                     {/* Drehbares Flügelblatt an der Oberkante der Endplatte (Prinzip „Macarena“-Flügel) */}
                     <g ref={wingRef}>
                       <path
-                        d="M748,51 C748,47 752,45 757,45 L818,34 C821,33.5 823,35 821,37 L760,53 C754,54.5 748,54 748,51 Z"
+                        d={WING_PATH}
                         fill={CARBON}
                         stroke="#6a6963"
                         strokeWidth={1}
