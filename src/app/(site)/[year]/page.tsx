@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { MiniTrack } from "@/components/charts/MiniTrack";
 import { PointsChart } from "@/components/charts/PointsChart";
 import { Masthead } from "@/components/Masthead";
-import { driverHref, seasonSections } from "@/components/seasonNav";
+import { driverHref } from "@/components/seasonNav";
 import { Fact } from "@/components/tables";
 import { H2, LABEL, SOURCE, SUB } from "@/components/typography";
 import { onPaper } from "@/lib/colors";
@@ -68,15 +68,53 @@ export default async function SeasonPage({ params }: PageProps<"/[year]">) {
   const hasSprints = season.weekends.some((w) => w.sprint);
   const points = `Punkte aus ${hasSprints ? "Rennen und Sprints" : "Rennen"}, offizielle Werte laut OpenF1`;
 
+  // Einträge des Menüs, jeweils mit einer Kennzahl aus den Daten
+  const team = season.teams[0];
+  const menu = [
+    { label: "Rennen", href: `/${year}/rennen`, fact: `${numberWord(n, true)} Rennen, ${numberWord(facts.differentWinners)} verschiedene Sieger` },
+    { label: "Fahrer", href: `/${year}/fahrer`, fact: `${name(first)} vorn mit ${de(first.points)} Punkten` },
+    ...(team ? [{ label: "Teams", href: `/${year}/teams`, fact: `${team.team} vorn mit ${de(team.points)} Punkten` }] : []),
+    { label: "Saison im Überblick", href: "#ueberblick", fact: "Punkteverlauf, Rekorde, Strecken" },
+  ];
+
   return (
     <>
-      <Masthead
-        right={`Saison ${year}`}
-        sections={seasonSections(year, "uebersicht")}
-      />
+      <Masthead right={`Saison ${year}`} />
+
+      {/* Einstieg: die Bereiche der Saison groß in der Mitte des Bildschirms */}
+      <section className="flex min-h-[calc(100svh-150px)] flex-col justify-center py-10">
+        <div className="mx-auto w-full max-w-[760px]">
+          <div className="menu-item mb-4 text-center text-[11px] font-semibold tracking-[0.02em] text-muted uppercase">
+            Saison {year} · {season.complete ? `Endstand nach ${n} Rennen` : `Stand nach ${n} Rennen`}
+          </div>
+          <nav aria-label="Bereiche der Saison">
+            <ul className="border-t border-ink">
+              {menu.map((item, i) => (
+                <li key={item.label} className="menu-item border-b border-rule" style={{ animationDelay: `${120 + i * 90}ms` }}>
+                  <Link
+                    href={item.href}
+                    className="group grid grid-cols-[1fr_auto] items-center gap-6 py-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+                  >
+                    <span className="flex items-center font-serif text-[40px] leading-none font-bold tracking-[-0.015em] sm:text-[56px]">
+                      <span aria-hidden className="mr-0 inline-block h-[0.62em] w-0 bg-[#e0261f] transition-all duration-200 group-hover:mr-4 group-hover:w-2 group-focus-visible:mr-4 group-focus-visible:w-2" />
+                      {item.label}
+                    </span>
+                    <span className="flex items-center gap-4 text-right text-[13px] text-muted">
+                      <span className="max-w-[220px]">{item.fact}</span>
+                      <span aria-hidden className="text-[20px] text-ink transition-transform duration-200 group-hover:translate-x-1">
+                        {item.href.startsWith("#") ? "↓" : "→"}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </section>
 
       {/* Aufmacher: Stand der Fahrerwertung und das letzte Rennen */}
-      <section className="mt-6 grid grid-cols-12 md:gap-x-8">
+      <section id="ueberblick" className="mt-6 grid scroll-mt-6 grid-cols-12 md:gap-x-8">
         <article className="col-span-12 lg:col-span-8">
           <div className={LABEL}>{season.complete ? `Endstand nach ${n} Rennen` : `Stand nach ${n} Rennen`}</div>
           <h1 className="font-serif text-[32px] leading-[1.08] font-bold tracking-[-0.015em] text-balance sm:text-[44px]">{headline}</h1>

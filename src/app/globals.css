@@ -49,3 +49,27 @@ body {
     animation: none !important;
   }
 }
+
+/* Saisonübersicht: Menüeinträge tauchen nacheinander auf (Verzögerung je Eintrag per style) */
+.menu-item {
+  opacity: 0;
+  transform: translateY(12px);
+  animation: menu-in 500ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes menu-in {
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-item {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
+/* Sanft zu Sprungzielen scrollen (z. B. „Saison im Überblick“), außer bei reduzierter Bewegung */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
