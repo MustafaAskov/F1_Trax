@@ -76,6 +76,11 @@ const T_GRIP = 0.16;
 export const WING_PIVOT = { x: 785, y: 43 };
 /** Profil des drehbaren Flügelblatts in Wagen-Einheiten (Vorderkante links, Hinterkante höher) */
 export const WING_PATH = "M748,51 C748,47 752,45 757,45 L818,34 C821,33.5 823,35 821,37 L760,53 C754,54.5 748,54 748,51 Z";
+/** Festes unteres Hauptblatt des Heckflügels */
+export const WING_MAIN_PATH = "M752,64 C752,60 757,58 763,58 L812,55 C816,55 817,58 814,60 L762,67 C756,68 752,67 752,64 Z";
+/** Bereich der Endplatte: wird nur als Umriss gezeichnet und in der Rechnung ausgespart, damit Luft hindurchströmt
+ *  (wie in der Mitte eines echten Wagens zwischen den beiden Endplatten) */
+export const ENDPLATE_PATH = "M738,40 L832,34 L832,118 L786,118 L764,100 L744,72 Z";
 const WING_GRID_STEP = 15; // in so großen Winkelschritten wird das Gitter beim Drehen neu belegt
 const WING_DELAY = 0.1, WING_TURN = 0.4;
 
@@ -236,7 +241,12 @@ export function createAirflow(o: AirflowOptions): Airflow {
     const x = c.getContext("2d")!;
     x.setTransform(GSCALE, 0, 0, GSCALE, CAR_X0, CAR_Y0);
     x.fill(new Path2D(CAR_PATHS.body));
+    // Endplatte aussparen, dann Räder und die beiden Flügelblätter als feste Körper
+    x.globalCompositeOperation = "destination-out";
+    x.fill(new Path2D(ENDPLATE_PATH));
+    x.globalCompositeOperation = "source-over";
     for (const [cx, cy] of WHEELS) { x.beginPath(); x.arc(cx, cy, R, 0, 2 * Math.PI); x.fill(); }
+    x.fill(new Path2D(WING_MAIN_PATH));
     x.translate(WING_PIVOT.x, WING_PIVOT.y);
     x.rotate((wingAngle * Math.PI) / 180);
     x.translate(-WING_PIVOT.x, -WING_PIVOT.y);

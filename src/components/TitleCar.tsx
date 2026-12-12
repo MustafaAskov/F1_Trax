@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { createAirflow, WING_PATH, WING_PIVOT, type Airflow } from "@/components/title/airflow";
+import { createAirflow, ENDPLATE_PATH, WING_MAIN_PATH, WING_PATH, WING_PIVOT, type Airflow } from "@/components/title/airflow";
 import { CAR_PATHS, CAR_VIEWBOX, WHEEL_RADIUS, WHEELS } from "@/components/title/carPaths";
 
 type Props = { href: string; label: string };
@@ -136,12 +136,27 @@ export function TitleCar({ href, label }: Props) {
         >
             <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full overflow-visible" aria-hidden>
               <g ref={driveRef}>
+                <defs>
+                  {/* Endplatte nur als Umriss: Flächen dort ausblenden, die Luft strömt in der Rechnung hindurch */}
+                  <mask id="title-endplate-mask" maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+                    <rect x={0} y={0} width={width} height={height} fill="#fff" />
+                    <path d={ENDPLATE_PATH} fill="#000" />
+                  </mask>
+                  <clipPath id="title-endplate-clip">
+                    <path d={ENDPLATE_PATH} />
+                  </clipPath>
+                </defs>
                 <g className="title-shake">
                   <g ref={bodyRef}>
-                    <path d={CAR_PATHS.body} fill={CARBON} fillRule="evenodd" />
-                    <path d={CAR_PATHS.titan} fill={TITAN} fillRule="evenodd" />
-                    <path d={CAR_PATHS.titanLight} fill={TITAN_LIGHT} fillRule="evenodd" />
-                    <path d={CAR_PATHS.red} fill={RED} fillRule="evenodd" />
+                    <g mask="url(#title-endplate-mask)">
+                      <path d={CAR_PATHS.body} fill={CARBON} fillRule="evenodd" />
+                      <path d={CAR_PATHS.titan} fill={TITAN} fillRule="evenodd" />
+                      <path d={CAR_PATHS.titanLight} fill={TITAN_LIGHT} fillRule="evenodd" />
+                      <path d={CAR_PATHS.red} fill={RED} fillRule="evenodd" />
+                    </g>
+                    {/* Hauch von Carbon, damit die Endplatte als durchsichtige Fläche lesbar bleibt */}
+                    <path d={CAR_PATHS.body} fill={CARBON} fillOpacity={0.12} fillRule="evenodd" clipPath="url(#title-endplate-clip)" />
+                    <path d={WING_MAIN_PATH} fill={CARBON} stroke="#6a6963" strokeWidth={1} strokeLinejoin="round" />
                     {/* Feine helle Kontur, damit Carbon auf dem dunklen Grund nicht verschwindet */}
                     <path d={CAR_PATHS.body} fill="none" stroke="#5a5954" strokeWidth={1} strokeLinejoin="round" fillRule="evenodd" />
                     {/* Drehbares Flügelblatt an der Oberkante der Endplatte (Prinzip „Macarena“-Flügel) */}
