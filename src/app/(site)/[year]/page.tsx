@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { MiniTrack } from "@/components/charts/MiniTrack";
 import { PointsChart } from "@/components/charts/PointsChart";
 import { Masthead } from "@/components/Masthead";
+import { driverHref, seasonSections } from "@/components/seasonNav";
 import { Fact } from "@/components/tables";
 import { H2, LABEL, SOURCE, SUB } from "@/components/typography";
 import { onPaper } from "@/lib/colors";
@@ -71,10 +72,7 @@ export default async function SeasonPage({ params }: PageProps<"/[year]">) {
     <>
       <Masthead
         right={`Saison ${year}`}
-        sections={[
-          { label: "Übersicht", current: true },
-          { label: "Rennen", href: `/${year}/rennen` },
-        ]}
+        sections={seasonSections(year, "uebersicht")}
       />
 
       {/* Aufmacher: Stand der Fahrerwertung und das letzte Rennen */}
@@ -107,12 +105,16 @@ export default async function SeasonPage({ params }: PageProps<"/[year]">) {
               <li key={d.code} className="flex items-baseline gap-2 border-b border-rule py-1.5">
                 <span className="w-5 text-right text-muted">{i + 1}</span>
                 <span className="inline-block h-3.5 w-1 self-center" style={{ background: onPaper(d.teamColor) }} />
-                <span className="flex-1"><b className="font-semibold">{name(d)}</b> <span className="text-muted">{d.team}</span></span>
+                <span className="flex-1">
+                  <Link href={driverHref(year, d.code)} className="font-semibold hover:underline">{name(d)}</Link>{" "}
+                  <span className="text-muted">{d.team}</span>
+                </span>
                 <span>{de(d.points)}</span>
               </li>
             ))}
           </ol>
           <div className={SOURCE}>{points}</div>
+          <Link href={`/${year}/fahrer`} className={MORE}>Alle Fahrer →</Link>
         </aside>
       </section>
 
@@ -155,6 +157,7 @@ export default async function SeasonPage({ params }: PageProps<"/[year]">) {
               </li>
             ))}
           </ul>
+          <Link href={`/${year}/teams`} className={MORE}>Zur Teamwertung →</Link>
         </div>
 
         <div className="col-span-12 lg:col-span-4">

@@ -20,6 +20,29 @@ export type Weekend = {
   sprint: (Summary & { path: string }) | null;
 };
 
+/** Ergebnis eines Fahrers an einem Wochenende (Rennen und, falls gefahren, Sprint). */
+export type DriverWeekend = {
+  round: number;
+  eventName: string;
+  location: string | null;
+  racePath: string | null;
+  sprintPath: string | null;
+  team: string | null;
+  race: { grid: number | null; position: number | null; status: Result["status"]; points: number } | null;
+  sprint: { position: number | null; status: Result["status"]; points: number } | null;
+};
+
+/** Duell zweier Fahrer desselben Teams: wer kam in gemeinsamen Rennen weiter vorn ins Ziel. */
+export type TeamDuel = {
+  team: string;
+  a: string; // Kürzel
+  b: string;
+  aAhead: number;
+  bAhead: number;
+  /** Rennen, in denen beide gewertet wurden */
+  shared: number;
+};
+
 export type DriverStanding = {
   code: string;
   firstName: string | null;
@@ -34,6 +57,8 @@ export type DriverStanding = {
   dnfs: number;
   /** Punkte nach jedem Wochenende, kumuliert */
   progression: number[];
+  weekends: DriverWeekend[];
+  bestFinish: number | null;
 };
 
 export type TeamStanding = {
@@ -42,6 +67,10 @@ export type TeamStanding = {
   points: number;
   wins: number;
   progression: number[];
+  /** Fahrer mit Punkten für dieses Team, nach Punkten sortiert */
+  drivers: { code: string; lastName: string | null; points: number }[];
+  duel: TeamDuel | null;
+  fastestStop: { driver: string; ms: number; eventName: string; path: string } | null;
 };
 
 export type CalendarRow = {
@@ -119,12 +148,24 @@ export async function getSeason(year: string): Promise<Season> {
       for (const r of session?.results ?? []) {
         const d = drivers.get(r.code) ?? {
           code: r.code, firstName: r.firstName, lastName: r.lastName, team: r.team, teamColor: r.teamColor,
-          points: 0, wins: 0, podiums: 0, sprintWins: 0, starts: 0, dnfs: 0, progression: [],
+          points: 0, wins: 0, podiums: 0, sprintWins: 0, starts: 0, dnfs: 0, progression: [], weekends: [], bestFinish: null,
         };
         // Name und Team vom jüngsten Auftritt
         d.firstName = r.firstName ?? d.firstName; d.lastName = r.lastName ?? d.lastName;
         d.team = r.team ?? d.team; d.teamColor = r.teamColor ?? d.teamColor;
         d.points += pts(r);
+        // Ergebnis dieses Wochenendes festhalten
+        let dw = d.weekends.find((x) => x.round === w.round);
+        if (!dw) {
+          dw = { round: w.round, eventName: w.eventName, location: w.location, racePath: w.race?.path ?? null,
+                 sprintPath: w.sprint?.path ?? null, team: r.team, race: null, sprint: null };
+          d.weekends.push(dw);
+        }
+        if (isRace) {
+          dw.race = { grid: r.grid, position: r.position, status: r.status, points: pts(r) };
+          dw.team = r.team ?? dw.team;
+          if (r.position != null && (d.bestFinish == null || r.position < d.bestFinish)) d.bestFinish = r.position;
+        } else dw.sprint = { position: r.position, status: r.status, points: pts(r) };
         if (isRace) {
           d.starts += r.status === "DNS" ? 0 : 1;
           if (r.position === 1) d.wins++;
@@ -133,7 +174,7 @@ export async function getSeason(year: string): Promise<Season> {
         } else if (r.position === 1) d.sprintWins++;
         drivers.set(r.code, d);
         if (r.team) {
-          const t = teams.get(r.team) ?? { team: r.team, teamColor: r.teamColor, points: 0, wins: 0, progression: [] };
+          const t = teams.get(r.team) ?? { team: r.team, teamColor: r.teamColor, points: 0, wins: 0, progression: [], drivers: [], duel: null, fastestStop: null };
           t.points += pts(r);
           if (isRace && r.position === 1) t.wins++;
           t.teamColor = r.teamColor ?? t.teamColor;
@@ -203,6 +244,48 @@ export async function getSeason(year: string): Promise<Season> {
     }
   }
 
+  // Teamdetails: Fahrerpunkte, Duell der beiden Stammfahrer, schnellster Boxenstopp
+  const teamDriverPoints = new Map<string, Map<string, number>>();
+  const pairCounts = new Map<string, { team: string; a: string; b: string; aAhead: number; bAhead: number; shared: number }>();
+  for (const w of weekends) {
+    for (const session of [w.race, w.sprint]) {
+      for (const r of session?.results ?? []) {
+        if (!r.team) continue;
+        const m = teamDriverPoints.get(r.team) ?? new Map<string, number>();
+        m.set(r.code, (m.get(r.code) ?? 0) + pts(r));
+        teamDriverPoints.set(r.team, m);
+      }
+    }
+    if (!w.race) continue;
+    const byTeam = new Map<string, Result[]>();
+    for (const r of w.race.results) if (r.team) byTeam.set(r.team, [...(byTeam.get(r.team) ?? []), r]);
+    for (const [team, rs] of byTeam) {
+      const classified = rs.filter((r) => r.position != null);
+      if (classified.length !== 2) continue;
+      const [x, y] = [...classified].sort((u, v) => u.code.localeCompare(v.code));
+      const key = `${team}|${x.code}|${y.code}`;
+      const pc = pairCounts.get(key) ?? { team, a: x.code, b: y.code, aAhead: 0, bAhead: 0, shared: 0 };
+      pc.shared++;
+      if (x.position! < y.position!) pc.aAhead++; else pc.bAhead++;
+      pairCounts.set(key, pc);
+    }
+    for (const p of w.race.pits) {
+      if (p.stopMs == null || p.stopMs < 1500 || p.stopMs > 30000) continue;
+      const r = w.race.results.find((x) => x.code === p.driver);
+      const t = r?.team ? teams.get(r.team) : undefined;
+      if (t && (!t.fastestStop || p.stopMs < t.fastestStop.ms)) {
+        t.fastestStop = { driver: r!.lastName ?? p.driver, ms: p.stopMs, eventName: w.eventName, path: w.race.path };
+      }
+    }
+  }
+  for (const t of teams.values()) {
+    t.drivers = [...(teamDriverPoints.get(t.team) ?? new Map()).entries()]
+      .map(([code, points]) => ({ code, lastName: drivers.get(code)?.lastName ?? code, points }))
+      .sort((a, b) => b.points - a.points);
+    const pairs = [...pairCounts.values()].filter((pc) => pc.team === t.team).sort((a, b) => b.shared - a.shared);
+    t.duel = pairs[0] ?? null;
+  }
+
   return {
     year,
     weekends,
@@ -212,6 +295,17 @@ export async function getSeason(year: string): Promise<Season> {
     facts: { differentWinners: winners.size, winsFromGridOne, comeback, fastestStop, dnfs },
     complete: calendar.length > 0 && calendar.every((c) => c.status !== "upcoming"),
   };
+}
+
+/** Duell eines Fahrers gegen seinen häufigsten Teamkollegen (aus den Team-Duellen). */
+export function duelFor(season: Season, code: string): { mate: string; ahead: number; behind: number; shared: number } | null {
+  for (const t of season.teams) {
+    const d = t.duel;
+    if (!d) continue;
+    if (d.a === code) return { mate: d.b, ahead: d.aAhead, behind: d.bAhead, shared: d.shared };
+    if (d.b === code) return { mate: d.a, ahead: d.bAhead, behind: d.aAhead, shared: d.shared };
+  }
+  return null;
 }
 
 /** Jahre, für die exportierte Rennen vorliegen. */

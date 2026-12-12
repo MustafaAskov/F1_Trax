@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Masthead } from "@/components/Masthead";
+import { seasonSections } from "@/components/seasonNav";
 import { LABEL, SOURCE } from "@/components/typography";
 import { getSeason, getSeasonYears } from "@/lib/season";
 
@@ -32,10 +33,7 @@ export default async function CalendarPage({ params }: PageProps<"/[year]/rennen
     <>
       <Masthead
         right={`Saison ${year}`}
-        sections={[
-          { label: "Übersicht", href: `/${year}` },
-          { label: "Rennen", current: true },
-        ]}
+        sections={seasonSections(year, "rennen")}
       />
       <section className="mt-6">
         <div className={LABEL}>Rennkalender</div>
