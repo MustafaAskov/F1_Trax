@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strömung im Vergleich</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: dark; }
+html, body { margin: 0; background: #121211; color: #ece8df; font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+.page { max-width: 1360px; margin: 0 auto; padding: 24px 24px 40px; }
+h1 { font: 700 34px/1.1 "Source Serif 4", Georgia, serif; margin: 0 0 6px; }
+.dek { color: #cfcac0; font: 18px/1.45 "Source Serif 4", Georgia, serif; max-width: 820px; margin: 0 0 20px; }
+section { border-top: 2px solid #ece8df; padding-top: 8px; margin-top: 24px; }
+.label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: #9b978d; }
+h2 { font: 700 21px/1.2 "Source Serif 4", Georgia, serif; margin: 4px 0 8px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 32px; font-size: 14px; color: #cfcac0; margin-bottom: 10px; }
+.grid b { color: #ece8df; }
+iframe { display: block; width: 100%; border: 0; background: #121211; }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="page">
+  <h1>Strömung im Vergleich</h1>
+  <p class="dek">Oben die Strömung, wie sie jetzt auf der Titelseite läuft. Unten eine echte, aber stark vereinfachte
+    2D-Strömungsrechnung mit der Lattice-Boltzmann-Methode. Beide nutzen dieselbe Silhouette des Wagens.</p>
+
+  <section>
+    <div class="label">A · Jetzt auf der Titelseite</div>
+    <h2>Stilisiert: Potentialströmung plus modellierte Wirbel</h2>
+    <div class="grid">
+      <div><b>Stärken:</b> läuft überall flüssig, auch auf Handys; ruhiges, kontrollierbares Bild; Losfahren und
+        Formation des F1 lassen sich genau inszenieren.</div>
+      <div><b>Grenzen:</b> keine Reibung, keine Turbulenz aus der Physik; die Wirbel hinter dem Heck sind von Hand
+        gesetzt, nicht berechnet.</div>
+    </div>
+    <iframe src="airflow-cfd.html#embed" title="Stilisierte Strömung" style="height:460px"></iframe>
+  </section>
+
+  <section>
+    <div class="label">B · Prototyp</div>
+    <h2>Gerechnet: Lattice-Boltzmann (D2Q9) auf einem Gitter aus 320 × 120 Zellen</h2>
+    <div class="grid">
+      <div><b>Stärken:</b> Staudruck, Ablösung und Wirbel entstehen von selbst aus der Strömungsphysik; die Wirbel
+        hinter Heck und Rädern pendeln und lösen sich unregelmäßig ab. Umschaltbar auf Geschwindigkeits- und Wirbelfeld.</div>
+      <div><b>Grenzen:</b> nur 2D, also wie ein unendlich breiter Wagen; Reynoldszahl ca. 450 bis 700 statt ca. 27 Mio.
+        (die Luft verhält sich eher zäh); feste Räder; Rechenlast auf dem Hauptprozessor, auf schwachen Geräten ruckelt es.</div>
+    </div>
+    <iframe src="airflow-lbm.html" title="Lattice-Boltzmann-Strömung" style="height:min(700px, calc(100vw * 0.42 + 90px))"></iframe>
+  </section>
+</div></body></html>

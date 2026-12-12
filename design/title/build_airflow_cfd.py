@@ -46,7 +46,12 @@ h1 { margin: 0; max-width: 760px; font: 700 44px/1.08 "Source Serif 4", Georgia,
 .legend i { display: inline-block; width: 16px; height: 6px; }
 .foot button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--rule); padding: 2px 10px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .car .shake { animation: none !important; } }
-</style></head>
+/* Eingebettet (z. B. in der Vergleichsseite): nur Bühne und Fußzeile */
+.embed .mast, .embed .label, .embed h1, .embed .dek { display: none; }
+.embed .page { padding-top: 8px; }
+</style>
+<script>if (location.hash === "#embed") document.documentElement.classList.add("embed");</script>
+</head>
 <body><div class="page">
   <header class="mast"><span>Rennanalysen aus offenen Daten</span><b>F1_Trax</b><span>Prototyp</span></header>
   <div class="label">Prototyp · Strömung im CFD-Look</div>
