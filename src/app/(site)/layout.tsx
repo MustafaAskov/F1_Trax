@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-[1360px] px-10 pt-6 pb-8">
+    <div className="mx-auto max-w-[1360px] px-4 pt-6 pb-8 sm:px-10">
       {children}
       <footer className="mt-8 border-t border-ink pt-3 text-[12px] text-muted">
         F1_Trax ist ein inoffizielles Hobbyprojekt und steht in keiner Verbindung zur Formel 1, zur FIA oder zu

@@ -557,10 +557,17 @@ def main() -> int:
                              '"Practice 1" ... (Standard: Race)')
     parser.add_argument("--season", action="store_true",
                         help="alle stattgefundenen Sessions dieses Typs der Saison exportieren")
+    parser.add_argument("--calendar", action="store_true",
+                        help="nur den Rennkalender (public/data/<jahr>/calendar.json) schreiben")
     args = parser.parse_args()
 
     if args.season:
-        return export_season(args.year, args.session)
+        # „2026 Sprint --season“: ohne Ortsangabe ist das erste Wort der Session-Typ
+        session_name = args.gp if args.gp and args.session == "Race" else args.session
+        return export_season(args.year, session_name)
+    if args.calendar:
+        export_calendar(args.year)
+        return 0
     if not args.gp:
         parser.error("Ort angeben oder --season verwenden")
     export_session(args.year, find_session(args.year, args.gp, args.session))
@@ -588,10 +595,39 @@ def export_season(year: int, session_name: str) -> int:
         except Exception as exc:          # ein kaputtes Rennen soll die Saison nicht stoppen
             failed.append(f"{label}: {exc}")
             print(f"FEHLER: {exc}")
+    if session_name == "Race":
+        export_calendar(year)
     print(f"\n===== Saison {year}: {len(done)} exportiert, {len(skipped)} übersprungen, {len(failed)} fehlgeschlagen")
     for line in skipped + failed:
         print("  " + line)
     return 1 if failed else 0
+
+
+def export_calendar(year: int) -> None:
+    """Alle Renntermine der Saison, auch abgesagte und noch nicht gefahrene, mit Pfad zu exportierten Daten."""
+    from datetime import timezone
+    now = datetime.now(timezone.utc)
+    index_path = DATA_DIR / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
+    by_key = {e.get("sessionKey"): e["path"] for e in index}
+    sprint_meetings = {s["meeting_key"] for s in api("sessions", year=year, session_name="Sprint")}
+    rounds = []
+    for s in sorted(api("sessions", year=year, session_name="Race"), key=lambda s: s["date_start"]):
+        meeting = next(iter(api("meetings", meeting_key=s["meeting_key"])), {})
+        status = ("cancelled" if s.get("is_cancelled")
+                  else "upcoming" if parse_date(s["date_end"]) > now else "done")
+        rounds.append({
+            "eventName": meeting.get("meeting_name") or s["location"],
+            "country": s.get("country_name"),
+            "location": s["location"],
+            "circuit": s.get("circuit_short_name"),
+            "date": s["date_start"],
+            "status": status,
+            "sprint": s["meeting_key"] in sprint_meetings,
+            "path": by_key.get(s["session_key"]),
+        })
+    size = write_json(DATA_DIR / str(year) / "calendar.json", rounds)
+    print(f"Kalender {year}: {len(rounds)} Termine ({size / 1024:.1f} KB)")
 
 
 def export_session(year: int, session: dict) -> None:

@@ -1,17 +1,21 @@
 import Link from "next/link";
 
+import { getSeasonYears } from "@/lib/season";
+
 type Props = {
   right?: string;
   sections?: { label: string; href?: string; current?: boolean }[];
 };
 
 /** Zeitungskopf: Name in der Mitte, doppelte Linie, darunter die Ressortleiste. */
-export function Masthead({ right, sections = [] }: Props) {
+export async function Masthead({ right, sections = [] }: Props) {
+  // Das Logo führt zur Übersicht der neuesten Saison
+  const home = `/${(await getSeasonYears()).at(-1) ?? "2026"}`;
   return (
     <header>
       <div className="grid grid-cols-[1fr_auto_1fr] items-end border-b-[3px] border-double border-ink pb-2">
         <span className="text-[12px] text-muted">Rennanalysen aus offenen Daten</span>
-        <Link href="/rennen" className="font-serif text-[40px] leading-none font-bold tracking-[-0.02em]">
+        <Link href={home} className="font-serif text-[40px] leading-none font-bold tracking-[-0.02em]">
           F1_Trax
         </Link>
         <span className="text-right text-[12px] text-muted">{right}</span>

@@ -11,6 +11,18 @@ export type IndexEntry = {
   path: string; // z. B. "2026/abu-dhabi/race"
 };
 
+/** Ein Renntermin aus public/data/<jahr>/calendar.json (auch abgesagte und kommende). */
+export type CalendarRound = {
+  eventName: string;
+  country: string | null;
+  location: string;
+  circuit: string | null;
+  date: string;
+  status: "done" | "cancelled" | "upcoming";
+  sprint: boolean;
+  path: string | null; // Pfad des exportierten Rennens, falls vorhanden
+};
+
 export type SessionMeta = {
   year: number;
   eventName: string;

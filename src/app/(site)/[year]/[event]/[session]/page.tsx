@@ -63,7 +63,8 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
       sections={[
         { label: meta.eventName, current: true },
         { label: sessionName(meta.session), current: true },
-        { label: "Alle Rennen", href: "/rennen" },
+        { label: "Übersicht", href: `/${year}` },
+        { label: "Alle Rennen", href: `/${year}/rennen` },
         ...(prev ? [{ label: `← ${prev.eventName}`, href: `/${prev.path}` }] : []),
         ...(next ? [{ label: `${next.eventName} →`, href: `/${next.path}` }] : []),
       ]}
@@ -127,7 +128,7 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
     <>
       {masthead}
 
-      <div className="mt-6 grid grid-cols-12 gap-x-8">
+      <div className="mt-6 grid grid-cols-12 md:gap-x-8">
         <article className="col-span-12 lg:col-span-8">
           <h1 className="font-serif text-[44px] leading-[1.08] font-bold tracking-[-0.015em] text-balance">{story.headline}</h1>
           <p className="mt-3 mb-5 max-w-[680px] font-serif text-[19px] leading-[1.45] text-ink-soft">{story.dek}</p>
@@ -175,7 +176,7 @@ export default async function SessionPage({ params }: PageProps<"/[year]/[event]
         />
       )}
 
-      <section className="mt-8 grid grid-cols-12 gap-x-8 border-t border-ink pt-6">
+      <section className="mt-8 grid grid-cols-12 md:gap-x-8 border-t border-ink pt-6">
         <div className="col-span-12 lg:col-span-7">
           <div className={LABEL}>Strategie</div>
           <h2 className={H2}>{strategyTitle(results, stopCount)}</h2>
